@@ -22,9 +22,13 @@ FROM deps AS backend-build
 COPY backend ./backend
 RUN npx prisma generate --schema=backend/prisma/schema.prisma \
  && npm run build --workspace=backend \
- && rm -rf frontend backend/src node_modules/@angular node_modules/three \
-           node_modules/vitest node_modules/@vitest node_modules/jsdom \
-           node_modules/typescript node_modules/@types
+ && cd /app && for d in node_modules backend/node_modules; do \
+      rm -rf $d/@angular $d/@angular-devkit $d/three $d/@dimforge $d/jsdom \
+             $d/typescript $d/@types $d/@rolldown $d/rolldown $d/vite $d/vitest \
+             $d/@vitest $d/oxlint $d/@oxlint $d/prettier $d/@babel \
+             $d/@nestjs/cli $d/@nestjs/schematics $d/@nestjs/testing; \
+    done \
+ && rm -rf frontend backend/src shared/src
 
 FROM node:22-alpine AS backend
 WORKDIR /app

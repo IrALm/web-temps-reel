@@ -22,6 +22,23 @@ Pour arrêter : `docker compose down`. Pour repartir d'une base vide : `docker c
 
 Aucune configuration n'est nécessaire. Pour fixer vos propres secrets (mot de passe Postgres, `JWT_SECRET` des sessions), copiez [.env.example](.env.example) en `.env`. Sans `JWT_SECRET`, un secret aléatoire est généré à chaque démarrage du backend, et les sessions sont renouvelées automatiquement, sans reconnexion.
 
+### Images Docker
+
+Un seul [Dockerfile](Dockerfile) construit les images `backend` et `frontend`. Les dépendances sont installées une seule fois, puis les deux images se construisent en parallèle. Toutes les images sont basées sur **Alpine**, la variante la plus légère.
+
+| Image | Base | Taille affichée (`docker image ls`) | Contenu |
+|---|---|---|---|
+| `restocommande-backend` | `node:22-alpine` | ~676 Mo | API NestJS compilée et Prisma (migrations et accès à la base). Les outils de build, de test et du frontend sont retirés |
+| `restocommande-frontend` | `nginx:alpine` | ~98 Mo | Application Angular compilée (quelques Mo) servie par nginx |
+| `restocommande-proxy` | `nginx:alpine` | ~94 Mo | Reverse proxy et en-têtes de sécurité |
+
+Docker Desktop affiche la taille compressée **et** décompressée : l'espace réel occupé est environ deux fois plus petit (~340 Mo pour le backend, ~50 Mo pour chaque image nginx). Dans le backend, l'essentiel vient de Node.js (~160 Mo) et de Prisma (~180 Mo), tous deux indispensables à l'exécution.
+
+Le premier build télécharge les images de base et les paquets npm : sa durée dépend surtout de la connexion. Les builds suivants réutilisent le cache de Docker et ne prennent que quelques dizaines de secondes, tant que `package-lock.json` ne change pas.
+
+Pour afficher la taille des images : `docker image ls "restocommande-*"`.
+
+
 ## Comptes de démonstration
 
 Ces comptes de test sont créés automatiquement au démarrage par [`backend/prisma/seed.js`](backend/prisma/seed.js).
