@@ -19,6 +19,7 @@ RestoCommande est un tableau de commandes partagé en temps réel entre le serve
 9. [Événements, commandes et endpoints](#9-événements-commandes-et-endpoints)
 10. [Sécurité](#10-sécurité)
 11. [Déploiement Docker](#11-déploiement-docker)
+12. [Jumeau numérique de la salle (3D)](#12-jumeau-numérique-de-la-salle-3d)
 
 ---
 
@@ -43,6 +44,7 @@ Le besoin est aussi **pédagogique** : comparer concrètement, dans une même ap
 - Disposer d'un chat général et d'un fil par commande, avec l'historique des messages.
 - Choisir en direct le mécanisme qui reçoit les mises à jour : Polling, Long polling, SSE, WebSocket natif ou Socket.IO.
 - Observer en direct les requêtes et les événements de chaque mécanisme dans un panneau de performance.
+- Visualiser la salle en 3D et gérer l'occupation des tables (installer, ajuster, réserver, libérer), synchronisé entre tous les utilisateurs.
 
 ### 1.3 Exigences non fonctionnelles
 
@@ -67,6 +69,7 @@ Fonctionnalités communes à tous les rôles :
 - **panneau de performance** ([performance-panel.component.ts](../frontend/src/app/shared/performance-panel/performance-panel.component.ts)), qui liste chaque requête, événement ou changement d'état de connexion, avec sa latence ;
 - **carrousel de photos** des plats sur chaque commande ([order-photo-carousel.component.ts](../frontend/src/app/shared/order-photo-carousel/order-photo-carousel.component.ts)) ;
 - **chat d'équipe** (page `/chat`), voir [§7](#7-chat) ;
+- **salle en 3D** (page `/salle`) : jumeau numérique des tables, de leur occupation et des commandes, avec les actions de service en salle, voir [§12](#12-jumeau-numérique-de-la-salle-3d) ;
 - **messages d'action** ([http-error.ts](../frontend/src/app/shared/http-error.ts)) : bandeau vert (succès) ou rouge (erreur), fermable et qui disparaît seul après 6 s. Les erreurs du serveur sont traduites en phrases claires : champ et limite pour une validation (« Numéro de table : 999 maximum. »), numéro de table et statut pour un conflit, sans jamais d'identifiant technique. Les cas simples (table manquante, aucun plat) sont vérifiés avant l'envoi ;
 - le **mode choisi est mémorisé** dans le navigateur et retrouvé au rechargement ;
 - l'heure des commandes est affichée seule pour le jour même, avec la date sinon.
@@ -141,6 +144,7 @@ Défini dans [schema.prisma](../backend/prisma/schema.prisma) :
 | `Event` | `id` (autoincrement), `type`, `payload` (JSON), `createdAt` |
 | `Session` | `userId`, `createdAt`, `revokedAt` — une connexion (voir [§10.1](#101-authentification--token-daccès--refresh-token)) |
 | `RefreshToken` | `sessionId`, `tokenHash` (SHA-256), `expiresAt`, `usedAt` |
+| `RestaurantTable` | `number` (clé), `capacity`, `zone`, `x`, `z`, `rotation`, `shape`, `status` (`free` / `occupied` / `reserved`), `guests`, `groupName`, `occupiedSince`, `reservationName`, `reservationTime`, `reservationGuests` — voir [§12](#12-jumeau-numérique-de-la-salle-3d) |
 
 Les photos du menu sont des fichiers locaux servis depuis [frontend/public/menu/](../frontend/public/menu), sauf celle de la Salade César, qui est une URL externe.
 
@@ -416,6 +420,7 @@ Les schémas Zod sont dans [shared/src/events](../shared/src/events).
 | `order:created` | `orderCreatedEventSchema` | Long polling, SSE, `/ws/orders`, Socket.IO |
 | `order:status-updated` | `orderStatusUpdatedEventSchema` | Long polling, SSE, `/ws/orders`, Socket.IO |
 | `chat:message:created` | `chatMessageCreatedEventSchema` | Socket.IO, `/ws/chat` |
+| `table:updated` | `tableUpdatedEventSchema` (état complet de la table + `action`) | Socket.IO |
 
 **Commandes Socket.IO reçues par le serveur** (avec un accusé `{accepted, errorCode?}`)
 
@@ -442,6 +447,12 @@ Les schémas Zod sont dans [shared/src/events](../shared/src/events).
 | `POST` | `/api/orders` | Session, rôle `waiter` ou `manager` |
 | `PATCH` | `/api/orders/:id/status` | Session, selon la transition (§8) |
 | `GET` | `/api/chat/:channelId/messages` | Session, canal existant (sinon `404`) |
+| `GET` | `/api/tables` | Session |
+| `POST` | `/api/tables/:number/seat` | `waiter` ou `manager` — installer / accueillir une réservation |
+| `PATCH` | `/api/tables/:number/guests` | `waiter` ou `manager` — ajuster le nombre de personnes |
+| `POST` | `/api/tables/:number/release` | `waiter` ou `manager` — libérer (aucune commande en cours) |
+| `POST` | `/api/tables/:number/reserve` | `waiter` ou `manager` |
+| `POST` | `/api/tables/:number/cancel-reservation` | `waiter` ou `manager` |
 
 `/ws/orders`, `/ws/chat` et `/socket.io/` sont gérés en dehors du routeur HTTP de Nest ; ils exigent aussi la session (voir [§10](#10-sécurité)).
 
@@ -616,3 +627,111 @@ flowchart LR
 - [frontend/Dockerfile](../frontend/Dockerfile) : build Angular, puis copie des fichiers dans nginx (`index.csr.html` renommé en `index.html`). [frontend/nginx.conf](../frontend/nginx.conf) renvoie toute route inconnue vers `index.html`.
 - [backend/Dockerfile](../backend/Dockerfile) : au démarrage, exécute `prisma migrate deploy`, puis `seed.js` (idempotent, via `upsert`), puis `node dist/main`.
 - Le frontend utilise des chemins relatifs (`/api`) et construit les URL WebSocket à partir de `window.location` ([config.ts](../frontend/src/app/core/config.ts)).
+
+## 12. Jumeau numérique de la salle (3D)
+
+La page **`/salle`** (lien « Salle 3D » du tableau de commandes) montre la salle du restaurant en 3D, synchronisée en temps réel avec les tables et les commandes. Tous les rôles y ont accès. Le serveur et le responsable gèrent les tables ; la cuisine consulte.
+
+### 12.1 Ce que montre la scène
+
+- **Le plan de salle** : la salle, la terrasse (séparée par des jardinières), le bar et ses tabourets, la cuisine avec sa passe et ses lampes chauffantes, l'entrée. Les tables sont rondes, carrées ou rectangulaires, avec des chaises selon leur capacité.
+- **L'état de chaque table** : un anneau au sol et une étiquette de couleur (vert libre, orange occupée, bleu réservée). L'étiquette indique les convives sur la capacité (`3/4`), l'heure de réservation (`Résa 21:30`) et le nombre de commandes en cours (`1 cmd`).
+- **Les clients** : un avatar assis par personne installée. Les avatars apparaissent et disparaissent en douceur quand des personnes arrivent ou partent.
+- **Les serveurs** : deux avatars attendent à la passe. Une nouvelle commande en envoie un **prendre la commande à la table** ; une commande servie en envoie un **l'apporter avec un plateau**. Il passe par les allées et ne traverse pas les tables.
+- **Le tableau de bord** : nombre de tables, tables occupées, libres et réservées, clients présents sur le nombre de places, commandes en cours.
+- **Un indicateur de synchronisation** : « Synchronisé » ou « Reconnexion… ».
+
+Navigation : glisser pour tourner, molette ou pincement pour zoomer, clic droit pour déplacer. La caméra ne peut ni passer sous le sol ni sortir du restaurant. **Cliquer sur une table** (plateau, chaise, convive ou étiquette) la met en surbrillance, avec un anneau pulsé, fait glisser la caméra vers elle et ouvre son panneau. Le bouton « Vue d'ensemble » ramène la caméra au départ. Chaque table existe aussi sous forme de bouton dans la barre du bas : ça sert à l'accès au clavier et sur mobile, et c'est le repli si WebGL est indisponible.
+
+### 12.2 Panneau d'une table et actions
+
+Le panneau affiche le numéro, la zone, la capacité et l'état, puis les places occupées, le nom du groupe et la durée d'installation. Il liste aussi les commandes de l'occupation en cours, avec leur statut, leur prix et le total de la table. Une commande se déplie pour montrer ses plats, ses précisions (« sans oignon ») et le serveur qui l'a prise, avec un lien **« Chat de la commande »** (`/chat?channel=order-<id>`).
+
+| État | Actions (serveur, responsable) |
+|---|---|
+| Libre | **Installer des clients** (nombre de personnes, nom du groupe facultatif) · **Réserver** (nom, heure, nombre de personnes) |
+| Réservée | Voir la réservation (« dans 45 min », « en retard de 10 min ») · **Accueillir les clients** (la réservation devient l'occupation, avec le nom du groupe) · **Annuler la réservation** *(confirmation)* |
+| Occupée | **Ajouter ou retirer des personnes** · **Nouvelle commande** (formulaire du serveur avec la table pré-remplie) · **Libérer la table** *(confirmation)* |
+
+La cuisine voit le même panneau en **consultation seule**. Les actions sensibles (libérer, annuler une réservation) ouvrent une fenêtre de confirmation. La touche Échap ferme la fenêtre, puis le panneau.
+
+### 12.3 Règles métier
+
+Elles sont toutes dans [table.service.ts](../backend/src/tables/table.service.ts). Le frontend n'en contient aucune : il affiche seulement les refus du serveur.
+
+```mermaid
+stateDiagram-v2
+    [*] --> free
+    free --> occupied : installer
+    free --> reserved : réserver
+    reserved --> occupied : accueillir
+    reserved --> free : annuler la réservation
+    occupied --> occupied : ajouter / retirer des personnes
+    occupied --> free : libérer (aucune commande en cours)
+```
+
+- **Capacité** : jamais plus de personnes que de places (`422`, « La table 4 accueille 2 personnes au maximum. »).
+- **Fin de service** : impossible de libérer une table qui a une commande à valider ou en préparation (`409`, « Impossible de libérer la table 5 : 1 commande est encore en cours. »).
+- **Concurrence** : chaque action indique l'état attendu, et l'écriture est conditionnelle (`updateMany … where status = attendu`). Si deux personnes installent des clients à la même table au même instant, une seule réussit. L'autre reçoit « La table 11 a changé d'état entre-temps : elle est maintenant « Occupée ». ».
+- **Droits** : seuls le serveur et le responsable peuvent agir ([tables.controller.ts](../backend/src/tables/tables.controller.ts)). La cuisine reçoit `403`.
+- **Commandes** : elles restent rattachées par `Order.tableNumber`, comme avant, sans clé étrangère. Le panneau montre celles passées depuis l'installation des clients, plus toute commande encore active.
+
+### 12.4 Synchronisation temps réel
+
+La fonctionnalité réutilise le chemin déjà en place pour les commandes : **`EventLogService` → `EventEmitter2` → `RealtimeGateway` (Socket.IO)**.
+
+```mermaid
+sequenceDiagram
+    participant S as Serveur (navigateur)
+    participant API as TablesController
+    participant T as TableService
+    participant L as EventLogService
+    participant G as RealtimeGateway
+    participant R as Responsable / Cuisine
+
+    S->>API: POST /api/tables/5/seat {guests: 2, expectedStatus: free}
+    API->>T: seat() — rôle, état, capacité
+    T->>T: UPDATE … WHERE status = 'free'
+    T->>L: publish('table_updated', état complet + action)
+    L-->>G: EventEmitter2
+    G-->>R: table:updated (salle restaurant:main)
+    API-->>S: 200 + état de la table (affiché tout de suite)
+    R->>R: scène, panneau et tableau de bord mis à jour
+```
+
+- [floor-state.service.ts](../frontend/src/app/core/services/floor-state.service.ts) — `FloorStateService` ouvre une connexion Socket.IO, authentifiée par le cookie de session (voir [§10.1](#101-authentification--token-daccès--refresh-token)). Il écoute `table:updated`, `order:created` et `order:status-updated`.
+- **État initial et reconnexion** : à **chaque** `connect`, y compris après une reconnexion automatique de Socket.IO, les tables et les commandes sont rechargées par REST (`GET /api/tables`, `GET /api/orders`). Un changement manqué pendant une coupure est ainsi rattrapé. C'est vérifié en modifiant une table en base pendant que le backend était arrêté.
+- **Ordre des événements** : un état plus ancien que celui déjà connu (`updatedAt`) est ignoré.
+- **Réponse immédiate** : la personne qui agit voit l'état renvoyé par l'API sans attendre l'écho temps réel. En cas d'erreur, la page se réaligne sur le serveur.
+- Les tables n'ont pas de mode de réception à choisir, comme le chat : Socket.IO apporte les salles, la reconnexion automatique et l'authentification au handshake.
+
+### 12.5 Fichiers
+
+| Fichier | Rôle |
+|---|---|
+| [schema.prisma](../backend/prisma/schema.prisma) — `RestaurantTable` | Table : capacité, zone, position, forme, état, convives, groupe, réservation |
+| [seed.js](../backend/prisma/seed.js) | Plan de salle (11 tables). Les positions viennent du seed, l'état n'est jamais écrasé par un nouveau seed |
+| [table.service.ts](../backend/src/tables/table.service.ts) | Règles métier et publication de `table_updated` |
+| [tables.controller.ts](../backend/src/tables/tables.controller.ts) | Endpoints `/api/tables` et droits par rôle |
+| [table.schema.ts](../shared/src/table/table.schema.ts) | Schémas Zod partagés (état, événement, actions) |
+| [floor-state.service.ts](../frontend/src/app/core/services/floor-state.service.ts) | État synchronisé de la salle |
+| [floor-scene.ts](../frontend/src/app/features/floor/floor-scene.ts) | Scène Three.js, indépendante d'Angular : décor, tables, avatars, caméra, sélection, animations |
+| [floor.component.ts](../frontend/src/app/features/floor/floor.component.ts) | Page : tableau de bord, légende, barre des tables, lien entre l'état et la scène |
+| [table-panel.component.ts](../frontend/src/app/features/floor/table-panel.component.ts) | Panneau et actions d'une table |
+
+### 12.6 Performances
+
+- **Three.js est chargé à la demande** (import dynamique) : 124 kB gzippés, uniquement en ouvrant `/salle`. Le chargement initial de l'application ne change pas.
+- **Aucun modèle ni image à télécharger** : tout est fait de formes simples, et les textures du parquet et des dalles sont dessinées par le code dans un canvas.
+- **Géométries et matériaux partagés** : une seule copie en mémoire graphique par forme. Les bouteilles du bar sont dessinées en un seul appel (`InstancedMesh`).
+- **La boucle de rendu tourne hors d'Angular** (`runOutsideAngular`) : pas de détection de changement à chaque image. Le navigateur suspend la boucle quand l'onglet est masqué.
+- **Petits écrans** : ombres et résolution réduites (densité de pixels limitée à 1,5).
+- **`prefers-reduced-motion`** : pas de vol de caméra ni de déplacement des serveurs.
+- **Nettoyage** : la scène est libérée (géométries, matériaux, textures, contexte WebGL) quand on quitte la page. Sans WebGL, un message s'affiche et la barre des tables reste utilisable.
+
+### 12.7 Limites
+
+- Le plan de salle est défini dans le seed : il n'existe pas d'éditeur pour déplacer ou ajouter des tables.
+- Une commande peut être passée pour une table libre : la règle existante des commandes n'a pas été modifiée. Elle apparaît dans le panneau de cette table.
+- Les déplacements des serveurs sont une **animation locale** déclenchée par les événements de commande. Ils ne reflètent pas la position réelle du personnel et ne sont pas synchronisés image par image entre les écrans.
+- Il n'y a ni nom ni coordonnées des clients : l'application ne connaît que le nombre de personnes, le nom du groupe et celui de la réservation.

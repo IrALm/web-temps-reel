@@ -1,7 +1,7 @@
 import {DatePipe, DecimalPipe} from '@angular/common';
 import {Component, OnDestroy, OnInit, computed, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {Router, RouterLink} from '@angular/router';
+import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import type {OrderStatus} from '@resto/shared';
 import {AuthService} from '../../core/services/auth.service';
 import {type MenuItemWithId, MenuApiService} from '../../core/services/menu-api.service';
@@ -46,6 +46,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   private readonly ordersApi = inject(OrdersApiService);
   private readonly menuApi = inject(MenuApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly statusMeta = ORDER_STATUS_META;
   protected readonly tableMin = TABLE_MIN;
@@ -139,6 +140,11 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   );
 
   async ngOnInit(): Promise<void> {
+    // Arrivée depuis la salle 3D (« Nouvelle commande ») : table pré-remplie.
+    const table = Number(this.route.snapshot.queryParamMap.get('table'));
+    if (Number.isInteger(table) && table >= TABLE_MIN && table <= TABLE_MAX) {
+      this.table = table;
+    }
     void this.realtime.setMode(this.realtime.mode());
     this.menu.set(await this.menuApi.list());
   }

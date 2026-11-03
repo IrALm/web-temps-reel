@@ -14,6 +14,11 @@ export const routes: Routes = [
       import('./features/orders/orders-board.component').then((m) => m.OrdersBoardComponent),
   },
   {
+    path: 'salle',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/floor/floor.component').then((m) => m.FloorComponent),
+  },
+  {
     path: 'chat',
     canActivate: [authGuard],
     loadComponent: () => import('./features/chat/chat.component').then((m) => m.ChatComponent),

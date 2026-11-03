@@ -6,3 +6,4 @@ export * from './events/order-events.schema';
 export * from './events/order-commands.schema';
 export * from './events/chat-events.schema';
 export * from './events/chat-commands.schema';
+export * from './table/table.schema';

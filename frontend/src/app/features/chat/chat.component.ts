@@ -1,7 +1,7 @@
 import {DatePipe} from '@angular/common';
 import {Component, OnDestroy, OnInit, computed, effect, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {RouterLink} from '@angular/router';
+import {ActivatedRoute, RouterLink} from '@angular/router';
 import type {SessionUser} from '@resto/shared';
 import {AuthService} from '../../core/services/auth.service';
 import {ChatSocketService} from '../../core/services/chat-socket.service';
@@ -23,6 +23,7 @@ export class ChatComponent implements OnInit, OnDestroy {
   protected readonly chat = inject(ChatSocketService);
   private readonly ordersApi = inject(OrdersApiService);
   private readonly usersApi = inject(UsersApiService);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly activeChannel = signal(GENERAL_CHANNEL);
   protected draft = '';
@@ -52,7 +53,8 @@ export class ChatComponent implements OnInit, OnDestroy {
 
   async ngOnInit(): Promise<void> {
     this.users.set(await this.usersApi.list());
-    await this.select(GENERAL_CHANNEL);
+    // Lien direct vers un canal (depuis la salle 3D) ; le serveur refuse un canal inexistant.
+    await this.select(this.route.snapshot.queryParamMap.get('channel') ?? GENERAL_CHANNEL);
   }
 
   ngOnDestroy(): void {

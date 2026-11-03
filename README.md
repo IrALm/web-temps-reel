@@ -4,6 +4,8 @@ Tableau de commandes partagé en temps réel entre la salle, la cuisine et le re
 
 Le projet montre côte à côte les **5 mécanismes de communication temps réel** : Polling, Long polling, SSE, WebSocket natif et Socket.IO. On choisit le mécanisme en direct depuis l'interface, et un panneau de performance affiche les requêtes et les événements de chacun.
 
+La page **Salle 3D** (http://localhost/salle) est un jumeau numérique de la salle : tables, clients et serveurs en 3D, état de chaque table et commandes en direct. On y installe des clients, on réserve et on libère des tables, et tout est synchronisé chez tous les utilisateurs.
+
 ## Lancer le projet
 
 Prérequis : [Docker](https://www.docker.com/) avec Docker Compose. Le port `80` doit être libre.
@@ -38,7 +40,7 @@ Pour voir le temps réel, ouvrez deux navigateurs (ou une fenêtre privée) et c
 
 | Partie | Technologies |
 |---|---|
-| Frontend | Angular 21 |
+| Frontend | Angular 21, Three.js (salle 3D) |
 | Backend | NestJS 12, Socket.IO, ws |
 | Données | PostgreSQL 16, Prisma |
 | Contrat partagé | Schémas Zod (`shared/`) |
@@ -89,5 +91,6 @@ Le **[dossier technique](docs/DOSSIER.md)** explique le reste en détail :
 - le cycle de vie d'une commande ;
 - chaque mécanisme temps réel : fonctionnement, fichiers, diagramme de séquence, avantages et inconvénients ;
 - le chat, les salles Socket.IO et les autorisations ;
+- la salle en 3D : scène, actions sur les tables, règles métier, synchronisation et performances ;
 - le catalogue des événements, des commandes et des endpoints ;
 - la sécurité (token d'accès et refresh token à rotation en cookies `httpOnly`, révocation, autorisations, protection du login, validation, en-têtes HTTP, limites connues) et le déploiement Docker.

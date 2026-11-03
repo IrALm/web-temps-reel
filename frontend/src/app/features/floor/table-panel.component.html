@@ -1,0 +1,194 @@
+@let t = table();
+<aside class="panel" [attr.data-status]="t.status" role="dialog" [attr.aria-label]="'Table ' + t.number">
+  <header class="head">
+    <div class="num">{{ t.number }}</div>
+    <div class="title">
+      <h2>Table {{ t.number }}</h2>
+      <p>{{ zoneLabels[t.zone] ?? t.zone }} · {{ t.capacity }} places</p>
+    </div>
+    <span class="status">{{ statusLabels[t.status] }}</span>
+    <button type="button" class="close" (click)="closed.emit()" aria-label="Fermer le panneau">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+  </header>
+
+  @if (notice(); as n) {
+    <div class="notice" [class.error]="n.kind === 'error'" role="status">{{ n.text }}</div>
+  }
+
+  <div class="body">
+    <!-- ------------------------------------------------ Occupation -->
+    @switch (t.status) {
+      @case ('occupied') {
+        <section class="block">
+          <div class="occupancy">
+            <div class="seats" [attr.aria-label]="t.guests + ' personnes sur ' + t.capacity">
+              @for (i of seatSlots(); track i) {
+                <span class="seat" [class.taken]="i < t.guests"></span>
+              }
+            </div>
+            <div class="occupancy-text">
+              <strong>{{ t.guests }} / {{ t.capacity }}</strong> personnes
+              @if (t.occupiedSince) {
+                <span class="muted">· installées depuis {{ sinceLabel(t.occupiedSince) }}</span>
+              }
+            </div>
+          </div>
+          @if (t.groupName) {
+            <div class="group">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              {{ t.groupName }}
+            </div>
+          }
+          @if (canManage()) {
+            <div class="row-actions">
+              <span class="muted">Ajuster</span>
+              <div class="stepper">
+                <button type="button" (click)="changeGuests(-1)" [disabled]="busy() || t.guests <= 1" aria-label="Retirer une personne">−</button>
+                <span>{{ t.guests }}</span>
+                <button type="button" (click)="changeGuests(1)" [disabled]="busy() || t.guests >= t.capacity" aria-label="Ajouter une personne">+</button>
+              </div>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('reserved') {
+        <section class="block reservation">
+          <div class="label">Réservation</div>
+          <div class="resa-name">{{ t.reservationName }}</div>
+          <div class="resa-meta">
+            {{ t.reservationTime | date: 'HH:mm' }} · {{ t.reservationGuests }} personne{{ (t.reservationGuests ?? 0) > 1 ? 's' : '' }}
+            <span class="badge" [class.late]="reservationDelay(t.reservationTime).startsWith('en retard')">{{ reservationDelay(t.reservationTime) }}</span>
+          </div>
+          @if (canManage()) {
+            <div class="form">
+              <div class="row-actions">
+                <span>Clients arrivés</span>
+                <div class="stepper">
+                  <button type="button" (click)="step('seatGuests', -1)" aria-label="Moins">−</button>
+                  <span>{{ seatGuests }}</span>
+                  <button type="button" (click)="step('seatGuests', 1)" aria-label="Plus">+</button>
+                </div>
+              </div>
+              <div class="buttons">
+                <button type="button" class="primary" (click)="seat()" [disabled]="busy()">Accueillir les clients</button>
+                <button type="button" class="ghost danger" (click)="askCancelReservation()" [disabled]="busy()">Annuler la réservation</button>
+              </div>
+            </div>
+          }
+        </section>
+      }
+
+      @case ('free') {
+        @if (canManage()) {
+          <section class="block form">
+            <div class="label">Installer des clients</div>
+            <div class="row-actions">
+              <span>Nombre de personnes</span>
+              <div class="stepper">
+                <button type="button" (click)="step('seatGuests', -1)" aria-label="Moins">−</button>
+                <span>{{ seatGuests }}</span>
+                <button type="button" (click)="step('seatGuests', 1)" aria-label="Plus">+</button>
+              </div>
+            </div>
+            <input type="text" maxlength="60" placeholder="Nom du groupe (facultatif)" aria-label="Nom du groupe" [(ngModel)]="groupName" />
+            <button type="button" class="primary" (click)="seat()" [disabled]="busy()">Installer {{ seatGuests }} personne{{ seatGuests > 1 ? 's' : '' }}</button>
+          </section>
+
+          <section class="block form">
+            <div class="label">Réserver la table</div>
+            <input type="text" maxlength="60" placeholder="Nom du client" aria-label="Nom de la réservation" [(ngModel)]="reservationName" />
+            <div class="row-actions">
+              <input type="time" aria-label="Heure d'arrivée" [(ngModel)]="reservationTime" />
+              <div class="stepper">
+                <button type="button" (click)="step('reservationGuests', -1)" aria-label="Moins">−</button>
+                <span>{{ reservationGuests }}</span>
+                <button type="button" (click)="step('reservationGuests', 1)" aria-label="Plus">+</button>
+              </div>
+            </div>
+            <button type="button" class="secondary" (click)="reserve()" [disabled]="busy()">Réserver</button>
+          </section>
+        } @else {
+          <section class="block"><p class="muted">Table libre, prête à accueillir {{ t.capacity }} personnes.</p></section>
+        }
+      }
+    }
+
+    <!-- -------------------------------------------------- Commandes -->
+    <section class="block">
+      <div class="label-row">
+        <span class="label">Commandes</span>
+        @if (orders().length) {
+          <span class="muted">{{ activeOrders() }} en cours · {{ tableTotal() | number: '1.2-2' }} €</span>
+        }
+      </div>
+      @for (order of orders(); track order.id) {
+        <article class="order" [class.open]="expanded() === order.id">
+          <button type="button" class="order-head" (click)="toggle(order)" [attr.aria-expanded]="expanded() === order.id">
+            <span class="badge-status" [style.color]="statusMeta[order.status].color" [style.background]="statusMeta[order.status].bg">
+              {{ statusMeta[order.status].label }}
+            </span>
+            <span class="order-summary">{{ itemCount(order) }} plat{{ itemCount(order) > 1 ? 's' : '' }} · {{ orderTotal(order) | number: '1.2-2' }} €</span>
+            <span class="muted">{{ order.createdAt | date: 'HH:mm' }}</span>
+            <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          @if (expanded() === order.id) {
+            <div class="order-detail">
+              <ul>
+                @for (item of order.items; track $index) {
+                  <li>
+                    <span>{{ item.quantity }}× {{ itemName(item.menuItemId) }}</span>
+                    @for (c of item.constraints; track $index) {
+                      <span class="constraint">{{ c }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+              <div class="order-foot">
+                <span class="muted">Prise par {{ waiterNames()[order.waiterId] ?? 'un serveur' }}</span>
+                <button type="button" class="link" (click)="openChat(order)">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  Chat de la commande
+                </button>
+              </div>
+            </div>
+          }
+        </article>
+      } @empty {
+        <p class="muted">Aucune commande pour cette table.</p>
+      }
+    </section>
+  </div>
+
+  @if (t.status === 'occupied' && canManage()) {
+    <footer class="foot">
+      @if (isWaiter()) {
+        <button type="button" class="secondary" (click)="newOrder()">Nouvelle commande</button>
+      }
+      <button type="button" class="ghost danger" (click)="askRelease()" [disabled]="busy()"
+        [title]="activeOrders() ? 'Des commandes sont encore en cours' : ''">
+        Libérer la table
+      </button>
+    </footer>
+    @if (activeOrders()) {
+      <p class="foot-hint">La table pourra être libérée quand ses {{ activeOrders() }} commande{{ activeOrders() > 1 ? 's seront servies ou annulées' : ' sera servie ou annulée' }}.</p>
+    }
+  }
+  @if (!canManage()) {
+    <p class="foot-hint">Consultation seule : la gestion des tables revient au service en salle.</p>
+  }
+
+  @if (confirm(); as c) {
+    <div class="confirm-backdrop" (click)="confirm.set(null)">
+      <div class="confirm" role="alertdialog" aria-modal="true" [attr.aria-label]="c.title" (click)="$event.stopPropagation()">
+        <h3>{{ c.title }}</h3>
+        <p>{{ c.message }}</p>
+        <div class="buttons">
+          <button type="button" class="ghost" (click)="confirm.set(null)">Retour</button>
+          <button type="button" class="danger-solid" (click)="confirmAction()">{{ c.label }}</button>
+        </div>
+      </div>
+    </div>
+  }
+</aside>

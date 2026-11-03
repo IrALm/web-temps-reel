@@ -245,6 +245,12 @@ export class RealtimeGateway
     this.server.to(ROOM_MAIN).emit('order:status-updated', envelope);
   }
 
+  /** Jumeau numérique de la salle : état complet de la table après chaque action. */
+  @OnEvent('table_updated')
+  handleTableUpdated(envelope: unknown) {
+    this.server.to(ROOM_MAIN).emit('table:updated', envelope);
+  }
+
   @OnEvent('chat_message_created')
   handleChatMessageCreated(envelope: {channelId: string}) {
     this.server.to(channelRoom(envelope.channelId)).emit('chat:message:created', envelope);

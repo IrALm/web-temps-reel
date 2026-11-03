@@ -1,0 +1,413 @@
+:host {
+  --free: oklch(0.6 0.13 150);
+  --occupied: oklch(0.62 0.16 45);
+  --reserved: oklch(0.55 0.14 262);
+  display: block;
+}
+
+.floor-page {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* ----------------------------------------------------------- En-tête */
+
+.topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 24px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  z-index: 5;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Lora', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+.role-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.links {
+  display: flex;
+  gap: 4px;
+}
+.links a {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.links a:hover {
+  background: var(--surface-alt);
+  color: var(--text);
+}
+.spacer {
+  flex: 1;
+}
+.sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pending);
+}
+.sync[data-state='live'] .sync-dot {
+  background: var(--free);
+  box-shadow: 0 0 0 0 color-mix(in oklch, var(--free) 60%, transparent);
+  animation: live 2s infinite;
+}
+@keyframes live {
+  70% { box-shadow: 0 0 0 7px transparent; }
+}
+.user {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------- KPI */
+
+.kpis {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 24px;
+}
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--border);
+  min-width: 0;
+}
+.kpi.occupied { border-top-color: var(--occupied); }
+.kpi.free { border-top-color: var(--free); }
+.kpi.reserved { border-top-color: var(--reserved); }
+.kpi.orders { border-top-color: var(--accent); }
+.kpi-label {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kpi-value {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-value small {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------- Scène */
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 24px 20px;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #f1e9df;
+}
+/* z-index 0 : contexte d'empilement propre — les étiquettes 3D (z-index
+   élevés posés par CSS2DRenderer) restent sous le panneau et les calques. */
+.scene-host {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+.scene-host.ready {
+  opacity: 1;
+}
+.scene-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Éléments créés par Three.js (hors du gabarit Angular). */
+.scene-host ::ng-deep .floor-canvas {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.scene-host ::ng-deep .floor-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.scene-host ::ng-deep .table-label {
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 4px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--surface) 92%, transparent);
+  box-shadow: 0 2px 10px oklch(0.3 0.03 40 / 0.18);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  user-select: none;
+  transition: transform 0.2s ease;
+}
+.scene-host ::ng-deep .table-label:hover,
+.scene-host ::ng-deep .table-label.selected {
+  transform: translateY(-3px) scale(1.08);
+}
+.scene-host ::ng-deep .table-label .tl-num {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--free);
+  font-size: 12px;
+}
+.scene-host ::ng-deep .table-label[data-status='occupied'] .tl-num { background: var(--occupied); }
+.scene-host ::ng-deep .table-label[data-status='reserved'] .tl-num { background: var(--reserved); }
+.scene-host ::ng-deep .table-label .tl-orders {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+}
+.scene-host ::ng-deep .zone-label {
+  pointer-events: none;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: oklch(0.3 0.03 40 / 0.55);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* --------------------------------------------------------- Calques */
+
+.legend,
+.view-tools {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: color-mix(in oklch, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 12px oklch(0.3 0.03 40 / 0.1);
+  font-size: 12px;
+}
+.legend {
+  left: 14px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.dot.free { background: var(--free); }
+.dot.occupied { background: var(--occupied); }
+.dot.reserved { background: var(--reserved); }
+
+.view-tools {
+  right: 14px;
+}
+.view-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 8px;
+  background: var(--surface-alt);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+.view-tools button:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.hint {
+  color: var(--text-muted);
+}
+
+.table-chips {
+  position: absolute;
+  z-index: 2;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px;
+  scrollbar-width: none;
+}
+.table-chips::-webkit-scrollbar {
+  display: none;
+}
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px 5px 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--surface) 92%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.chip:hover {
+  transform: translateY(-2px);
+}
+.chip.active {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.chip-num {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--free);
+}
+.chip[data-status='occupied'] .chip-num { background: var(--occupied); }
+.chip[data-status='reserved'] .chip-num { background: var(--reserved); }
+.chip-meta {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --------------------------------------------------------- Responsive */
+
+@media (max-width: 1100px) {
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .hint {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    padding: 10px 14px;
+  }
+  .brand span,
+  .user {
+    display: none;
+  }
+  .links {
+    order: 3;
+  }
+  .kpis {
+    display: flex;
+    overflow-x: auto;
+    gap: 8px;
+    padding: 10px 14px;
+    scrollbar-width: none;
+  }
+  .kpi {
+    flex: none;
+    min-width: 112px;
+    padding: 8px 12px;
+  }
+  .kpi-value {
+    font-size: 18px;
+  }
+  .stage {
+    margin: 0 10px 10px;
+    border-radius: 14px;
+  }
+  .legend {
+    top: 10px;
+    left: 10px;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .view-tools {
+    top: auto;
+    bottom: 64px;
+    right: 10px;
+    padding: 4px;
+  }
+}

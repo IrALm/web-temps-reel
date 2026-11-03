@@ -30,6 +30,13 @@ enum EventType {
   order_status_updated
   order_cancelled
   chat_message_created
+  table_updated
+}
+
+enum TableStatus {
+  free
+  occupied
+  reserved
 }
 
 model User {
@@ -122,4 +129,28 @@ model RefreshToken {
   session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([sessionId])
+}
+
+/// Table physique de la salle (jumeau numérique). Les commandes y sont
+/// rattachées par `Order.tableNumber`, sans clé étrangère, pour ne rien
+/// changer au fonctionnement existant des commandes.
+model RestaurantTable {
+  number   Int         @id
+  capacity Int
+  /// Zone de la salle : "salle", "terrasse" ou "bar".
+  zone     String
+  /// Position et orientation dans le plan de salle (mètres, radians).
+  x        Float
+  z        Float
+  rotation Float       @default(0)
+  shape    String      @default("round")
+  status   TableStatus @default(free)
+  guests   Int         @default(0)
+  /// Nom du groupe installé ou de la réservation honorée.
+  groupName     String?
+  occupiedSince DateTime?
+  reservationName   String?
+  reservationTime   DateTime?
+  reservationGuests Int?
+  updatedAt DateTime @updatedAt
 }

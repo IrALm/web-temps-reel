@@ -93,11 +93,50 @@ async function main() {
     ),
   );
 
+  // Plan de salle (jumeau numérique), en mètres : la salle fait 22 m × 16 m,
+  // centrée sur l'origine ; cuisine au fond (z < 0), entrée et terrasse
+  // devant (z > 0), bar à droite. Les positions viennent du seed, l'état
+  // (occupation, réservation) n'est jamais écrasé par un nouveau seed.
+  const reservationTime = new Date();
+  reservationTime.setHours(20, 30, 0, 0);
+  const tables = [
+    {number: 1, capacity: 4, zone: 'salle', shape: 'round', x: -6, z: -3},
+    {number: 2, capacity: 4, zone: 'salle', shape: 'round', x: -2, z: -3},
+    {number: 3, capacity: 6, zone: 'salle', shape: 'rect', x: 2.5, z: -3},
+    {number: 4, capacity: 2, zone: 'salle', shape: 'square', x: -6, z: 0.8},
+    {number: 5, capacity: 2, zone: 'salle', shape: 'square', x: -2, z: 0.8},
+    {number: 6, capacity: 8, zone: 'salle', shape: 'rect', x: 2.5, z: 0.8},
+    {number: 7, capacity: 2, zone: 'bar', shape: 'square', x: 8.2, z: -3.2},
+    {number: 8, capacity: 2, zone: 'bar', shape: 'square', x: 8.2, z: -0.4},
+    {number: 9, capacity: 4, zone: 'terrasse', shape: 'round', x: -6, z: 5.6},
+    {number: 10, capacity: 4, zone: 'terrasse', shape: 'round', x: -1.5, z: 5.6},
+    {number: 11, capacity: 6, zone: 'terrasse', shape: 'rect', x: 3.5, z: 5.6},
+  ];
+  // État de départ réaliste, appliqué seulement à la création des tables.
+  const initialState = {
+    1: {status: 'occupied', guests: 3, groupName: 'Famille Durand', occupiedSince: new Date(Date.now() - 35 * 60_000)},
+    2: {status: 'occupied', guests: 2, occupiedSince: new Date(Date.now() - 20 * 60_000)},
+    3: {status: 'occupied', guests: 5, groupName: 'Anniversaire Léa', occupiedSince: new Date(Date.now() - 50 * 60_000)},
+    4: {status: 'occupied', guests: 2, occupiedSince: new Date(Date.now() - 65 * 60_000)},
+    6: {status: 'reserved', reservationName: 'M. Martin', reservationTime, reservationGuests: 7},
+    9: {status: 'occupied', guests: 4, groupName: 'Collègues', occupiedSince: new Date(Date.now() - 10 * 60_000)},
+  };
+  await Promise.all(
+    tables.map(({number, ...layout}) =>
+      prisma.restaurantTable.upsert({
+        where: {number},
+        update: layout,
+        create: {number, ...layout, ...(initialState[number] ?? {})},
+      }),
+    ),
+  );
+
   console.log('Seed terminé :', {
     manager: manager.id,
     waiter: waiter.id,
     cook: cook.id,
     menuItems: menuItems.length,
+    tables: tables.length,
   });
   console.log('Mot de passe (en clair, dev uniquement) pour ces 3 comptes : password123');
 }

@@ -1,0 +1,85 @@
+<div class="floor-page">
+  <header class="topbar">
+    <a routerLink="/orders" class="brand" aria-label="Retour au tableau de commandes">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8a2 2 0 0 0 2 2v10"/><path d="M6 2v6M10 2v6"/><path d="M17 2c-1.7 0-3 1.9-3 4.5S15.3 11 17 11v11"/></svg>
+      <span>RestoCommande</span>
+    </a>
+    <span class="role-pill">Salle en direct</span>
+
+    <nav class="links">
+      <a routerLink="/orders">Commandes</a>
+      <a routerLink="/chat">Chat</a>
+    </nav>
+
+    <div class="spacer"></div>
+
+    <span class="sync" [attr.data-state]="state.connection()" role="status">
+      <span class="sync-dot"></span>
+      {{ state.connection() === 'live' ? 'Synchronisé' : state.connection() === 'reconnecting' ? 'Reconnexion…' : 'Connexion…' }}
+    </span>
+    <span class="user">{{ auth.user()?.name }}</span>
+  </header>
+
+  <section class="kpis" aria-label="Tableau de bord de la salle">
+    <div class="kpi"><span class="kpi-label">Tables</span><span class="kpi-value">{{ stats().total }}</span></div>
+    <div class="kpi occupied"><span class="kpi-label">Occupées</span><span class="kpi-value">{{ stats().occupied }}</span></div>
+    <div class="kpi free"><span class="kpi-label">Libres</span><span class="kpi-value">{{ stats().free }}</span></div>
+    <div class="kpi reserved"><span class="kpi-label">Réservées</span><span class="kpi-value">{{ stats().reserved }}</span></div>
+    <div class="kpi"><span class="kpi-label">Clients présents</span><span class="kpi-value">{{ stats().guests }}<small> / {{ stats().seats }}</small></span></div>
+    <div class="kpi orders"><span class="kpi-label">Commandes en cours</span><span class="kpi-value">{{ stats().activeOrders }}</span></div>
+  </section>
+
+  <div class="stage">
+    <div #sceneHost class="scene-host" [class.ready]="state.loaded()"></div>
+
+    @if (webglError()) {
+      <div class="scene-message">
+        La 3D n'est pas disponible sur cet appareil (WebGL désactivé). Les tables restent accessibles avec la liste ci-dessous.
+      </div>
+    } @else if (!state.loaded()) {
+      <div class="scene-message"><span class="spinner"></span> Chargement de la salle…</div>
+    }
+
+    <div class="legend" aria-hidden="true">
+      <span><i class="dot free"></i>Libre</span>
+      <span><i class="dot occupied"></i>Occupée</span>
+      <span><i class="dot reserved"></i>Réservée</span>
+    </div>
+
+    <div class="view-tools">
+      <button type="button" (click)="resetView()" title="Vue d'ensemble">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        Vue d'ensemble
+      </button>
+      <span class="hint">Glisser : tourner · Molette : zoomer · Clic droit : déplacer</span>
+    </div>
+
+    <!-- Accès clavier et mobile : chaque table est aussi un bouton. -->
+    <nav class="table-chips" aria-label="Tables">
+      @for (t of state.tables(); track t.number) {
+        <button
+          type="button"
+          class="chip"
+          [attr.data-status]="t.status"
+          [class.active]="selected() === t.number"
+          [attr.aria-pressed]="selected() === t.number"
+          [attr.aria-label]="'Table ' + t.number + ', ' + statusLabels[t.status] + ', ' + guestsLabel(t)"
+          (click)="select(t.number)"
+        >
+          <span class="chip-num">{{ t.number }}</span>
+          <span class="chip-meta">{{ guestsLabel(t) }}</span>
+        </button>
+      }
+    </nav>
+
+    @if (selectedTable(); as table) {
+      <app-table-panel
+        [table]="table"
+        [orders]="selectedOrders()"
+        [menu]="menu()"
+        [waiterNames]="waiterNames()"
+        (closed)="select(null)"
+      />
+    }
+  </div>
+</div>
