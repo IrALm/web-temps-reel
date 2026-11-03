@@ -12,6 +12,14 @@ import {NetworkMonitorService} from './network-monitor.service';
  * pour le tableau de commandes (le sélecteur de mode ne concerne que la
  * réception des mises à jour de commandes, voir RealtimeOrdersService).
  */
+/** Libellés des codes d'erreur renvoyés par le serveur dans l'accusé de réception. */
+const CHAT_ERRORS: Record<string, string> = {
+  invalid_payload: 'Message invalide : 1000 caractères maximum.',
+  unknown_channel: "Ce canal n'existe plus.",
+  forbidden: 'Session expirée, reconnectez-vous.',
+  server_error: 'Erreur du serveur, message non envoyé.',
+};
+
 @Injectable({providedIn: 'root'})
 export class ChatSocketService {
   private readonly platformId = inject(PLATFORM_ID);
@@ -21,6 +29,9 @@ export class ChatSocketService {
 
   readonly messages = signal<ChatMessageWithId[]>([]);
   readonly connected = signal(false);
+  /** Incrémenté à chaque création / changement de statut de commande : la
+   * liste des canaux `order-<id>` dépend des commandes existantes. */
+  readonly orderChanges = signal(0);
 
   private socket: Socket | null = null;
   private currentChannel: string | null = null;
@@ -30,12 +41,12 @@ export class ChatSocketService {
     if (this.socket || !isPlatformBrowser(this.platformId)) {
       return;
     }
-    const userId = this.authService.user()?.id;
-    if (!userId) {
+    if (!this.authService.user()) {
       return;
     }
 
-    const socket = io(socketIoUrl(), {auth: {userId}});
+    // Le cookie de session accompagne le handshake (même origine).
+    const socket = io(socketIoUrl());
     this.socket = socket;
 
     socket.on('connect', () => {
@@ -48,6 +59,12 @@ export class ChatSocketService {
         status: 'open',
       });
     });
+    // Handshake refusé (token d'accès expiré) : refresh puis nouvelle tentative.
+    socket.on('connect_error', (error) => {
+      if (error.message === 'unauthorized') {
+        void this.authService.recoverSession().then((ok) => ok && socket.connect());
+      }
+    });
     socket.on('disconnect', () => {
       this.connected.set(false);
       this.monitor.record({
@@ -58,6 +75,12 @@ export class ChatSocketService {
         status: 'closed',
       });
     });
+    // Le socket est dans la salle restaurant:main : il reçoit aussi les
+    // événements de commande, utilisés ici seulement pour rafraîchir les canaux.
+    const bumpOrders = () => this.orderChanges.update((n) => n + 1);
+    socket.on('order:created', bumpOrders);
+    socket.on('order:status-updated', bumpOrders);
+
     socket.on('chat:message:created', (raw: unknown) => {
       const parsed = chatMessageCreatedEventSchema.safeParse(raw);
       if (!parsed.success || parsed.data.channelId !== this.currentChannel) {
@@ -91,15 +114,39 @@ export class ChatSocketService {
     this.socket?.emit('chat:channel:join', {channelId});
   }
 
-  send(content: string): void {
-    if (!this.socket || !this.currentChannel || !content.trim()) {
-      return;
+  /**
+   * Envoie un message et attend l'accusé de réception du serveur. Renvoie
+   * `null` si le message est accepté, sinon un message d'erreur à afficher.
+   */
+  send(content: string): Promise<string | null> {
+    const socket = this.socket;
+    if (!socket || !this.currentChannel || !content.trim()) {
+      return Promise.resolve(null);
     }
-    this.socket.emit('chat:message:create', {
-      type: 'chat:message:create',
-      clientMessageId: `local-${this.nextLocalId++}`,
-      channelId: this.currentChannel,
-      content,
+    if (!socket.connected) {
+      return Promise.resolve('Chat déconnecté, réessayez dans un instant.');
+    }
+    return new Promise((resolve) => {
+      socket
+        .timeout(5000)
+        .emit(
+          'chat:message:create',
+          {
+            type: 'chat:message:create',
+            clientMessageId: `local-${this.nextLocalId++}`,
+            channelId: this.currentChannel,
+            content,
+          },
+          (err: Error | null, ack?: {accepted: boolean; errorCode?: string}) => {
+            if (err) {
+              resolve("Le serveur n'a pas répondu, message non envoyé.");
+            } else if (ack?.accepted) {
+              resolve(null);
+            } else {
+              resolve(CHAT_ERRORS[ack?.errorCode ?? ''] ?? 'Message refusé par le serveur.');
+            }
+          },
+        );
     });
   }
 

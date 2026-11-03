@@ -4,6 +4,7 @@ import {
   ConnectedSocket,
   MessageBody,
   OnGatewayConnection,
+  OnGatewayInit,
   OnGatewayDisconnect,
   SubscribeMessage,
   WebSocketGateway,
@@ -16,14 +17,13 @@ import {
   type UserRole,
 } from '@resto/shared';
 import type {Server, Socket} from 'socket.io';
-import {AuthService} from '../auth/auth.service.js';
-import {ChatService} from '../chat/chat.service.js';
+import {SessionService} from '../auth/session.service.js';
+import {ChatService, GENERAL_CHANNEL} from '../chat/chat.service.js';
 import {OrderAuthorizationService} from '../order/order-authorization.service.js';
 import {OrderService} from '../order/order.service.js';
 
 type Ack = {accepted: boolean; errorCode?: string; [key: string]: unknown};
 
-const GENERAL_CHANNEL = 'restaurant-general';
 const ROOM_MAIN = 'restaurant:main';
 const ROOM_KITCHEN = 'restaurant:main:kitchen';
 const ROOM_SERVICE = 'restaurant:main:service';
@@ -43,40 +43,58 @@ function channelRoom(channelId: string): string {
  * (`socket.data.user`, résolue côté serveur), jamais du contenu d'un
  * message.
  *
- * Authentification simplifiée pour ce projet pédagogique : le client passe
- * `auth: { userId }` à la connexion Socket.IO ; le serveur vérifie que ce
- * userId existe et lit son rôle réel en base. Un vrai déploiement
- * remplacerait ça par un token signé (JWT).
+ * Authentification : le navigateur envoie le cookie de session (JWT signé)
+ * avec la requête de handshake ; il est vérifié par `SessionService` et
+ * le rôle est relu en base. Sans session valide, la connexion est coupée.
+ * Pas d'option `cors` : seul le frontend, servi sur la même origine, se
+ * connecte.
  */
-@WebSocketGateway({cors: {origin: '*'}})
-export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
+@WebSocketGateway()
+export class RealtimeGateway
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   server!: Server;
 
   private readonly logger = new Logger(RealtimeGateway.name);
 
   constructor(
-    private readonly authService: AuthService,
+    private readonly sessions: SessionService,
     private readonly orderService: OrderService,
     private readonly chatService: ChatService,
     private readonly orderAuth: OrderAuthorizationService,
   ) {}
 
-  async handleConnection(socket: Socket) {
-    const userId = socket.handshake.auth?.['userId'];
+  /**
+   * Authentification en middleware, avant que la connexion soit acceptée :
+   * un client sans session reçoit `connect_error` et n'est jamais connecté,
+   * et `socket.data.user` est garanti dès le premier message (un
+   * `handleConnection` asynchrone laisserait passer des messages avant la fin
+   * de la vérification).
+   */
+  afterInit(server: Server) {
+    server.use((socket, next) => {
+      this.sessions
+        .authenticate(socket.handshake.headers.cookie)
+        .then((user) => {
+          if (!user) {
+            next(new Error('unauthorized'));
+            return;
+          }
+          socket.data.user = user;
+          next();
+        })
+        .catch(() => next(new Error('unauthorized')));
+    });
+  }
 
-    if (typeof userId !== 'string' || !userId) {
-      socket.disconnect(true);
-      return;
-    }
-
-    const user = await this.authService.findById(userId);
+  handleConnection(socket: Socket) {
+    const user = this.requireUser(socket);
     if (!user) {
       socket.disconnect(true);
       return;
     }
 
-    socket.data.user = user;
     socket.join(ROOM_MAIN);
     socket.join(channelRoom(GENERAL_CHANNEL));
     if (user.role === 'cook' || user.role === 'manager') {
@@ -119,7 +137,10 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
         waiterId: user.id,
       });
       return {accepted: true, orderId: order.id, clientOrderId: parsed.data.clientOrderId};
-    } catch (error) {
+    } catch (error: any) {
+      if (error?.status === 400) {
+        return {accepted: false, errorCode: 'invalid_payload'};
+      }
       this.logger.error('order:create a échoué', error as Error);
       return {accepted: false, errorCode: 'server_error'};
     }
@@ -177,6 +198,9 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     }
 
     try {
+      if (!(await this.chatService.channelExists(parsed.data.channelId))) {
+        return {accepted: false, errorCode: 'unknown_channel'};
+      }
       await this.chatService.postMessage({
         channelId: parsed.data.channelId,
         authorId: user.id,
@@ -190,15 +214,19 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
   }
 
   @SubscribeMessage('chat:channel:join')
-  onChannelJoin(
+  async onChannelJoin(
     @ConnectedSocket() socket: Socket,
     @MessageBody() body: unknown,
-  ): Ack {
+  ): Promise<Ack> {
     const user = this.requireUser(socket);
     const channelId = (body as {channelId?: unknown})?.channelId;
 
     if (!user || typeof channelId !== 'string' || !channelId) {
       return {accepted: false, errorCode: !user ? 'forbidden' : 'invalid_payload'};
+    }
+
+    if (!(await this.chatService.channelExists(channelId))) {
+      return {accepted: false, errorCode: 'unknown_channel'};
     }
 
     socket.join(channelRoom(channelId));

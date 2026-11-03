@@ -2,6 +2,7 @@ import {Injectable, Logger, type OnModuleInit} from '@nestjs/common';
 import {EventEmitter2} from '@nestjs/event-emitter';
 import {chatMessageCreateCommandSchema} from '@resto/shared';
 import {WebSocket, WebSocketServer} from 'ws';
+import type {AuthenticatedUser} from '../auth/auth.service.js';
 import {WsUpgradeRouter} from '../realtime/ws-upgrade.router.js';
 import {ChatService} from './chat.service.js';
 
@@ -12,11 +13,8 @@ const CREATED_EVENT_TYPE = 'chat:message:created';
  * Chat en WebSocket natif (paquet `ws`, sans Socket.IO) — branché
  * directement sur le serveur HTTP existant de Nest.
  *
- * Volontairement simple pour cette étape :
- * - l'identité de l'auteur vient du paramètre `authorId` de l'URL de
- *   connexion (`?authorId=...`), jamais du contenu du message envoyé par le
- *   client ensuite — un vrai mécanisme de session/authentification
- *   remplacera ce paramètre à l'étape Socket.IO ;
+ * - l'auteur est l'utilisateur de la session, vérifiée par `WsUpgradeRouter`
+ *   avant l'upgrade — jamais une valeur fournie par le client ;
  * - la diffusion ne réagit pas directement à l'écriture WS elle-même mais à
  *   l'événement `chat:message:created` publié par `EventLogService` : ainsi
  *   un message créé par un autre transport (REST, plus tard Socket.IO) est
@@ -37,7 +35,7 @@ export class ChatWsGateway implements OnModuleInit {
     const wss = new WebSocketServer({noServer: true});
     this.wsUpgradeRouter.register(WS_PATH, wss);
 
-    wss.on('connection', (socket: WebSocket, request) => {
+    wss.on('connection', (socket: WebSocket, _request: unknown, user: AuthenticatedUser) => {
       this.clients.add(socket);
       this.logger.log(`Client WS connecté (${this.clients.size} au total)`);
 
@@ -46,7 +44,7 @@ export class ChatWsGateway implements OnModuleInit {
       });
 
       socket.on('message', (raw: Buffer) => {
-        void this.handleMessage(socket, request.url, raw);
+        void this.handleMessage(socket, user, raw);
       });
     });
 
@@ -65,7 +63,7 @@ export class ChatWsGateway implements OnModuleInit {
 
   private async handleMessage(
     socket: WebSocket,
-    requestUrl: string | undefined,
+    user: AuthenticatedUser,
     raw: Buffer,
   ) {
     let parsed: unknown;
@@ -82,18 +80,14 @@ export class ChatWsGateway implements OnModuleInit {
       return;
     }
 
-    const authorId = new URL(requestUrl ?? '', 'http://localhost').searchParams.get(
-      'authorId',
-    );
-    if (!authorId) {
-      this.sendAck(socket, {accepted: false, errorCode: 'unauthenticated'});
-      return;
-    }
-
     try {
+      if (!(await this.chatService.channelExists(result.data.channelId))) {
+        this.sendAck(socket, {accepted: false, errorCode: 'unknown_channel'});
+        return;
+      }
       await this.chatService.postMessage({
         channelId: result.data.channelId,
-        authorId,
+        authorId: user.id,
         content: result.data.content,
       });
       this.sendAck(socket, {

@@ -1,3 +1,4 @@
+import {HttpErrorResponse} from '@angular/common/http';
 import {Component, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
@@ -37,8 +38,12 @@ export class LoginComponent {
     try {
       await this.auth.login(this.name, this.password);
       await this.router.navigateByUrl('/orders');
-    } catch {
-      this.error.set('Identifiants invalides.');
+    } catch (error) {
+      this.error.set(
+        error instanceof HttpErrorResponse && error.status === 429
+          ? 'Trop de tentatives, réessayez dans une minute.'
+          : 'Identifiants invalides.',
+      );
     } finally {
       this.loading.set(false);
     }

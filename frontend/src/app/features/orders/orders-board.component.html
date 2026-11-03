@@ -36,8 +36,11 @@
     </a>
   </div>
 
-  @if (actionError()) {
-    <div class="banner-error">{{ actionError() }}</div>
+  @if (notice(); as n) {
+    <div class="banner" [class.error]="n.kind === 'error'" [class.success]="n.kind === 'success'" role="status">
+      <span>{{ n.text }}</span>
+      <button type="button" class="banner-close" (click)="dismissNotice()" aria-label="Fermer">×</button>
+    </div>
   }
 
   <main class="content">
@@ -49,7 +52,7 @@
 
             <label class="field table-field">
               <span>Numéro de table</span>
-              <input type="number" placeholder="ex. 7" [(ngModel)]="table" />
+              <input type="number" placeholder="ex. 7" [min]="tableMin" [max]="tableMax" [(ngModel)]="table" />
             </label>
 
             <div class="menu-rows">
@@ -76,6 +79,8 @@
                   <input
                     type="text"
                     placeholder="ex. sans oignon"
+                    maxlength="200"
+                    [attr.aria-label]="'Précision pour ' + item.name"
                     [ngModel]="constraintFor(item.id)"
                     (ngModelChange)="setConstraint(item.id, $event)"
                   />
@@ -83,9 +88,15 @@
               }
             </div>
 
-            <button type="button" class="primary" (click)="submitOrder()">
-              Envoyer la commande
-            </button>
+            <div class="order-footer">
+              <div class="total">
+                <span class="total-label">{{ formItemCount() }} plat{{ formItemCount() > 1 ? 's' : '' }}</span>
+                <span class="total-value">{{ formTotal() | number: '1.2-2' }} €</span>
+              </div>
+              <button type="button" class="primary" [disabled]="submitting()" (click)="submitOrder()">
+                {{ submitting() ? 'Envoi…' : 'Envoyer la commande' }}
+              </button>
+            </div>
           </section>
 
           <section>
@@ -108,6 +119,7 @@
                     </div>
                   </div>
                   <app-order-photo-carousel [items]="order.items" [menu]="menu()" />
+                  <div class="order-total">{{ orderTotal(order) | number: '1.2-2' }} €</div>
                   @if (orderConstraints(order).length) {
                     <div class="constraint-badge">
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
@@ -128,12 +140,14 @@
           <section class="catalog-row">
             <div class="kanban-title pending">
               <span class="dot"></span>À préparer
+              <span class="count">{{ todo().length }}</span>
             </div>
             <div class="catalog-scroll">
               @for (order of todo(); track order.id) {
                 <div class="kanban-card pending">
                   <div class="kanban-card-head">
                     <span>Table {{ order.tableNumber }}</span>
+                    <span class="time">{{ order.createdAt | date: timeFormat(order) }}</span>
                   </div>
                   <app-order-photo-carousel class="kanban-summary" [items]="order.items" [menu]="menu()" />
                   @if (orderConstraints(order).length) {
@@ -155,12 +169,14 @@
           <section class="catalog-row">
             <div class="kanban-title prep">
               <span class="dot"></span>En préparation
+              <span class="count">{{ inProgress().length }}</span>
             </div>
             <div class="catalog-scroll">
               @for (order of inProgress(); track order.id) {
                 <div class="kanban-card prep">
                   <div class="kanban-card-head">
                     <span>Table {{ order.tableNumber }}</span>
+                    <span class="time">{{ order.createdAt | date: timeFormat(order) }}</span>
                   </div>
                   <app-order-photo-carousel class="kanban-summary" [items]="order.items" [menu]="menu()" />
                   @if (orderConstraints(order).length) {
@@ -181,13 +197,17 @@
 
           <section class="catalog-row">
             <div class="kanban-title served">
-              <span class="dot"></span>Servie
+              <span class="dot"></span>Servies récemment
+              @if (hiddenServed()) {
+                <span class="muted-note">(+ {{ hiddenServed() }} plus anciennes)</span>
+              }
             </div>
             <div class="catalog-scroll">
               @for (order of ready(); track order.id) {
                 <div class="kanban-card served">
                   <div class="kanban-card-head">
                     <span>Table {{ order.tableNumber }}</span>
+                    <span class="time">{{ order.createdAt | date: timeFormat(order) }}</span>
                   </div>
                   <app-order-photo-carousel class="kanban-summary" [items]="order.items" [menu]="menu()" />
                   <div class="done">
@@ -204,7 +224,7 @@
       }
 
       @case ('manager') {
-        <div class="col">
+        <div class="col wide">
           <div class="kpis">
             <div class="kpi">
               <div class="kpi-label">Commandes en cours</div>
@@ -237,7 +257,7 @@
                         <span class="status-badge" [style.color]="statusMeta[order.status].color" [style.background]="statusMeta[order.status].bg">
                           {{ statusMeta[order.status].label }}
                         </span>
-                        <span class="cell-muted">{{ order.createdAt | date: 'HH:mm' }}</span>
+                        <span class="cell-muted">{{ order.createdAt | date: timeFormat(order) }}</span>
                       </div>
 
                       <app-order-photo-carousel [items]="order.items" [menu]="menu()" size="row" />
@@ -249,8 +269,28 @@
                         </div>
                       }
 
-                      @if (order.status !== 'served' && order.status !== 'cancelled') {
-                        <button type="button" class="cancel" (click)="cancel(order)">Annuler</button>
+                      <div class="order-total">{{ orderTotal(order) | number: '1.2-2' }} €</div>
+
+                      @if (order.status === 'pending' || order.status === 'in_preparation') {
+                        <div class="board-actions">
+                          @if (order.status === 'pending') {
+                            <button type="button" class="advance prep small" (click)="advance(order, 'in_preparation')">
+                              Commencer →
+                            </button>
+                          } @else {
+                            <button type="button" class="advance served small" (click)="advance(order, 'served')">
+                              Marquer servie →
+                            </button>
+                          }
+                          <button
+                            type="button"
+                            class="cancel"
+                            [class.confirming]="confirmingCancel() === order.id"
+                            (click)="cancel(order)"
+                          >
+                            {{ confirmingCancel() === order.id ? 'Confirmer l’annulation ?' : 'Annuler' }}
+                          </button>
+                        </div>
                       }
                     </div>
                   }

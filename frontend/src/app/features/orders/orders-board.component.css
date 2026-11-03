@@ -31,6 +31,7 @@
 }
 
 .role-pill {
+  white-space: nowrap;
   padding: 4px 11px;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -106,14 +107,38 @@
   color: var(--accent);
 }
 
-.banner-error {
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin: 12px 32px 0;
-  padding: 10px 16px;
+  padding: 10px 12px 10px 16px;
   border-radius: 10px;
-  background: var(--danger-bg);
-  color: var(--danger);
   font-size: 13px;
   font-weight: 600;
+}
+.banner.error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.banner.success {
+  background: var(--served-bg);
+  color: var(--served);
+}
+.banner-close {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+}
+.banner-close:hover {
+  background: oklch(0 0 0 / 0.06);
 }
 
 .content {
@@ -126,6 +151,9 @@
   flex-direction: column;
   gap: 24px;
   max-width: 900px;
+}
+.col.wide {
+  max-width: none;
 }
 
 .card {
@@ -241,8 +269,40 @@
   color: var(--text);
 }
 
+/* Pied du formulaire collé en bas de l'écran : total et bouton d'envoi
+   restent visibles pendant qu'on parcourt la carte. */
+.order-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 18px -24px -22px;
+  padding: 14px 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 14px 14px;
+}
+.total {
+  display: flex;
+  flex-direction: column;
+}
+.total-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.total-value {
+  font-size: 18px;
+  font-weight: 700;
+}
+.order-total {
+  font-size: 13px;
+  font-weight: 700;
+}
+
 button.primary {
-  margin-top: 18px;
   height: 42px;
   padding: 0 22px;
   border: none;
@@ -254,6 +314,9 @@ button.primary {
 }
 button.primary:hover {
   background: var(--accent-hover);
+}
+button.primary:disabled {
+  opacity: 0.6;
 }
 
 .table-card {
@@ -375,12 +438,12 @@ button.primary:hover {
   max-width: 1380px;
 }
 
+/* Grille : toutes les commandes restent visibles, la plus ancienne en haut à gauche. */
 .catalog-scroll {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
-  overflow-x: auto;
-  padding: 4px 4px 10px;
-  scroll-snap-type: x proximity;
+  padding: 4px 0 10px;
 }
 .catalog-scroll::-webkit-scrollbar { height: 8px; }
 .catalog-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
@@ -395,6 +458,17 @@ button.primary:hover {
 .kanban-title.pending { color: var(--pending); }
 .kanban-title.prep { color: var(--prep); }
 .kanban-title.served { color: var(--served); }
+.kanban-title .count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 11.5px;
+}
+.kanban-title .muted-note {
+  font-weight: 500;
+  color: var(--text-muted);
+  font-size: 12px;
+}
 .kanban-title .dot {
   width: 7px;
   height: 7px;
@@ -407,9 +481,7 @@ button.primary:hover {
 }
 
 .kanban-card {
-  flex: 0 0 auto;
-  width: 230px;
-  scroll-snap-align: start;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-left: 3px solid transparent;
@@ -421,9 +493,17 @@ button.primary:hover {
 .kanban-card.served { border-left-color: var(--served); }
 
 .kanban-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
   font-size: 13.5px;
   font-weight: 700;
   margin-bottom: 8px;
+}
+.kanban-card-head .time {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .kanban-summary {
@@ -448,6 +528,12 @@ button.advance.prep {
 button.advance.served {
   background: var(--served-bg);
   color: var(--served);
+}
+button.advance.small {
+  width: auto;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 11.5px;
 }
 
 .done {
@@ -490,19 +576,16 @@ button.advance.served {
    qu'empilées en lignes : on voit plusieurs tables d'un coup d'œil, chacune
    avec ses commandes groupées à l'intérieur. */
 .table-boards {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-items: start;
   gap: 16px;
-  overflow-x: auto;
-  padding: 4px 4px 14px;
-  scroll-snap-type: x proximity;
 }
 .table-boards::-webkit-scrollbar { height: 8px; }
 .table-boards::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
 
 .table-board {
-  flex: 0 0 auto;
-  width: 290px;
-  scroll-snap-align: start;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -545,8 +628,11 @@ button.advance.served {
   justify-content: space-between;
 }
 
-.board-order button.cancel {
-  align-self: flex-end;
+.board-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
 .cell-strong {
@@ -565,6 +651,10 @@ button.cancel {
   border-radius: 7px;
   background: var(--cancelled-bg);
 }
+button.cancel.confirming {
+  background: var(--cancelled);
+  color: var(--surface);
+}
 
 @media (max-width: 860px) {
   .kpis {
@@ -573,8 +663,45 @@ button.cancel {
 }
 
 @media (max-width: 640px) {
+  /* En-tête compact : marque + boutons sur une ligne, sélecteur de mode
+     sur une seconde ligne qui défile horizontalement. */
   .topbar {
+    padding: 10px 16px;
+    gap: 10px;
+  }
+  .brand {
+    flex: 1;
+    min-width: 0;
+    font-size: 17px;
+    gap: 10px;
+  }
+  .user-zone {
+    gap: 8px;
+  }
+  .user-pill {
+    display: none;
+  }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+  app-mode-selector {
+    order: 3;
+    width: 100%;
+  }
+  .banner {
+    margin: 10px 16px 0;
+  }
+  .order-footer {
+    margin: 16px -16px -18px;
     padding: 12px 16px;
+  }
+  .subheader h1 {
+    font-size: 20px;
+  }
+  .catalog-scroll {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
   }
   .subheader {
     padding: 16px 16px 4px;
@@ -603,9 +730,10 @@ button.cancel {
     grid-template-columns: 1fr;
   }
 
-  .order-card,
-  .kanban-card,
-  .table-board {
+  .order-card {
     width: 210px;
+  }
+  .table-boards {
+    grid-template-columns: 1fr;
   }
 }

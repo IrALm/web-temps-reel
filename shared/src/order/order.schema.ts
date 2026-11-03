@@ -16,15 +16,15 @@ export const menuItemSchema = z.object({
 });
 
 export const orderItemSchema = z.object({
-  menuItemId: z.string().min(1),
-  quantity: z.number().int().min(1),
-  constraints: z.array(z.string()).default([]),
+  menuItemId: z.string().min(1).max(100),
+  quantity: z.number().int().min(1).max(99),
+  constraints: z.array(z.string().max(200)).max(10).default([]),
 });
 
 export const orderSchema = z.object({
-  tableNumber: z.number().int().min(1),
+  tableNumber: z.number().int().min(1).max(999),
   waiterId: z.string().min(1),
-  items: z.array(orderItemSchema).min(1),
+  items: z.array(orderItemSchema).min(1).max(50),
   status: orderStatusSchema,
 });
 

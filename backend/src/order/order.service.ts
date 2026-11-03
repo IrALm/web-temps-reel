@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -9,6 +10,14 @@ import {EventLogService} from '../events/event-log.service.js';
 import {PrismaService} from '../prisma/prisma.service.js';
 
 export type CreateOrderInput = CreateOrder;
+
+/** Libellés affichés à l'utilisateur dans les messages d'erreur (mêmes que l'interface). */
+const STATUS_LABELS: Record<OrderStatus, string> = {
+  pending: 'À valider',
+  in_preparation: 'En préparation',
+  served: 'Servie',
+  cancelled: 'Annulée',
+};
 
 /**
  * Transitions valides pour le cycle de vie simplifié d'une commande :
@@ -38,6 +47,12 @@ export class OrderService {
   }
 
   async create(input: CreateOrderInput) {
+    const menuItemIds = [...new Set(input.items.map((item) => item.menuItemId))];
+    const knownItems = await this.prisma.menuItem.count({where: {id: {in: menuItemIds}}});
+    if (knownItems !== menuItemIds.length) {
+      throw new BadRequestException('Plat inconnu dans la commande');
+    }
+
     const order = await this.prisma.order.create({
       data: {
         tableNumber: input.tableNumber,
@@ -80,18 +95,18 @@ export class OrderService {
     const order = await this.prisma.order.findUnique({where: {id: orderId}});
 
     if (!order) {
-      throw new NotFoundException(`Commande ${orderId} introuvable`);
+      throw new NotFoundException("Cette commande n'existe plus");
     }
 
     if (order.status !== expectedStatus) {
       throw new ConflictException(
-        `La commande ${orderId} est au statut ${order.status}, statut ${expectedStatus} attendu`,
+        `La commande de la table ${order.tableNumber} a déjà été modifiée par quelqu'un d'autre : elle est maintenant « ${STATUS_LABELS[order.status]} ».`,
       );
     }
 
     if (!ALLOWED_TRANSITIONS[order.status].includes(requestedStatus)) {
       throw new UnprocessableEntityException(
-        `Impossible de faire passer la commande ${orderId} du statut ${order.status} au statut ${requestedStatus}`,
+        `Une commande « ${STATUS_LABELS[order.status]} » ne peut pas passer à « ${STATUS_LABELS[requestedStatus]} ».`,
       );
     }
 

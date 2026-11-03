@@ -21,6 +21,8 @@ export const REALTIME_MODES: {value: RealtimeMode; label: string}[] = [
 ];
 
 const POLLING_INTERVAL_MS = 4000;
+const MODE_STORAGE_KEY = 'resto-commande:mode';
+const DEFAULT_MODE: RealtimeMode = 'websocket';
 
 type AppliedEvent = {eventId: number; createdAt: Date; label: string};
 
@@ -40,7 +42,8 @@ export class RealtimeOrdersService {
   private readonly ordersApi = inject(OrdersApiService);
   private readonly authService = inject(AuthService);
 
-  readonly mode = signal<RealtimeMode>('websocket');
+  /** Mode mémorisé dans le navigateur (WebSocket par défaut). */
+  readonly mode = signal<RealtimeMode>(this.readStoredMode());
   readonly orders = signal<OrderWithId[]>([]);
 
   private cursor = 0;
@@ -50,6 +53,7 @@ export class RealtimeOrdersService {
   async setMode(mode: RealtimeMode): Promise<void> {
     this.teardown();
     this.mode.set(mode);
+    this.storeMode(mode);
     this.cursor = 0;
     this.orders.set([]);
     this.monitor.clear();
@@ -74,13 +78,9 @@ export class RealtimeOrdersService {
       case 'websocket':
         this.startWebSocket(signal);
         break;
-      case 'socketio': {
-        const userId = this.authService.user()?.id;
-        if (userId) {
-          this.startSocketIo(signal, userId);
-        }
+      case 'socketio':
+        this.startSocketIo(signal);
         break;
-      }
     }
   }
 
@@ -100,6 +100,11 @@ export class RealtimeOrdersService {
       try {
         const res = await fetch(`${API_BASE_URL}/orders`, {signal});
         const latencyMs = Math.round(performance.now() - start);
+        if (res.status === 401) {
+          // Token d'accès expiré : refresh, le prochain tick repartira avec le nouveau cookie.
+          await this.authService.recoverSession();
+          return;
+        }
         const data = (await res.json()) as OrderWithId[];
         this.monitor.record({
           strategy: 'polling',
@@ -151,6 +156,21 @@ export class RealtimeOrdersService {
       }
 
       const latencyMs = Math.round(performance.now() - start);
+      if (res.status === 401) {
+        if (!(await this.authService.recoverSession())) return;
+        continue;
+      }
+      if (!res.ok) {
+        this.monitor.record({
+          strategy: 'long-polling',
+          kind: 'error',
+          label: 'GET /orders/updates',
+          latencyMs,
+          status: String(res.status),
+        });
+        await this.sleep(1000);
+        continue;
+      }
       const events = (await res.json()) as unknown[];
       this.monitor.record({
         strategy: 'long-polling',
@@ -172,6 +192,7 @@ export class RealtimeOrdersService {
   // --- SSE ---------------------------------------------------------------
 
   private startSse(signal: AbortSignal): void {
+    if (signal.aborted) return;
     const es = new EventSource(`${API_BASE_URL}/orders/stream?after=${this.cursor}`);
 
     const onOrderEvent = (e: MessageEvent) => {
@@ -193,7 +214,7 @@ export class RealtimeOrdersService {
         latencyMs: null,
         status: 'open',
       });
-    es.onerror = () =>
+    es.onerror = () => {
       this.monitor.record({
         strategy: 'sse',
         kind: 'lifecycle',
@@ -201,16 +222,26 @@ export class RealtimeOrdersService {
         latencyMs: null,
         status: 'error',
       });
+      // Sur une réponse non-200 (ex. 401 : token d'accès expiré), EventSource
+      // abandonne définitivement : on renouvelle la session puis on rouvre le
+      // flux à partir du dernier événement reçu.
+      if (es.readyState === EventSource.CLOSED && !signal.aborted) {
+        void this.authService.recoverSession().then((ok) => ok && this.startSse(signal));
+      }
+    };
 
     signal.addEventListener('abort', () => es.close());
   }
 
   // --- WebSocket natif -----------------------------------------------
 
-  private startWebSocket(signal: AbortSignal): void {
+  private startWebSocket(signal: AbortSignal, retried = false): void {
+    if (signal.aborted) return;
     const ws = new WebSocket(`${wsOrdersUrl()}?after=${this.cursor}`);
+    let opened = false;
 
-    ws.onopen = () =>
+    ws.onopen = () => {
+      opened = true;
       this.monitor.record({
         strategy: 'websocket',
         kind: 'lifecycle',
@@ -218,6 +249,7 @@ export class RealtimeOrdersService {
         latencyMs: null,
         status: 'open',
       });
+    };
     ws.onmessage = (ev) => {
       const raw = JSON.parse(ev.data);
       const applied = this.applyEvent(raw);
@@ -226,7 +258,7 @@ export class RealtimeOrdersService {
         this.recordPushLatency('websocket', applied.label, applied.createdAt);
       }
     };
-    ws.onclose = () =>
+    ws.onclose = () => {
       this.monitor.record({
         strategy: 'websocket',
         kind: 'lifecycle',
@@ -234,6 +266,14 @@ export class RealtimeOrdersService {
         latencyMs: null,
         status: 'closed',
       });
+      // Upgrade refusé avant ouverture (401 : token d'accès expiré) : un
+      // refresh puis une seule nouvelle tentative.
+      if (!opened && !retried && !signal.aborted) {
+        void this.authService
+          .recoverSession()
+          .then((ok) => ok && this.startWebSocket(signal, true));
+      }
+    };
     ws.onerror = () =>
       this.monitor.record({
         strategy: 'websocket',
@@ -248,8 +288,9 @@ export class RealtimeOrdersService {
 
   // --- Socket.IO -----------------------------------------------------
 
-  private startSocketIo(signal: AbortSignal, userId: string): void {
-    const socket = io(socketIoUrl(), {auth: {userId}});
+  /** Le cookie de session accompagne le handshake (même origine) : rien à passer dans `auth`. */
+  private startSocketIo(signal: AbortSignal): void {
+    const socket = io(socketIoUrl());
     this.socket = socket;
 
     socket.on('connect', () => {
@@ -281,15 +322,20 @@ export class RealtimeOrdersService {
         status: 'closed',
       }),
     );
-    socket.on('connect_error', () =>
+    socket.on('connect_error', (error) => {
       this.monitor.record({
         strategy: 'socketio',
         kind: 'lifecycle',
         label: 'erreur de connexion',
         latencyMs: null,
         status: 'error',
-      }),
-    );
+      });
+      // Handshake refusé par le middleware d'authentification : Socket.IO ne
+      // réessaie pas de lui-même dans ce cas.
+      if (error.message === 'unauthorized' && !signal.aborted) {
+        void this.authService.recoverSession().then((ok) => ok && socket.connect());
+      }
+    });
 
     signal.addEventListener('abort', () => socket.close());
   }
@@ -341,6 +387,25 @@ export class RealtimeOrdersService {
   private recordPushLatency(strategy: RealtimeMode, label: string, createdAt: Date): void {
     const latencyMs = Math.max(0, Math.round(Date.now() - createdAt.getTime()));
     this.monitor.record({strategy, kind: 'event', label, latencyMs, status: 'push'});
+  }
+
+  private readStoredMode(): RealtimeMode {
+    if (!isPlatformBrowser(this.platformId)) return DEFAULT_MODE;
+    try {
+      const stored = localStorage.getItem(MODE_STORAGE_KEY);
+      return REALTIME_MODES.some((m) => m.value === stored) ? (stored as RealtimeMode) : DEFAULT_MODE;
+    } catch {
+      return DEFAULT_MODE;
+    }
+  }
+
+  private storeMode(mode: RealtimeMode): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      localStorage.setItem(MODE_STORAGE_KEY, mode);
+    } catch {
+      // Stockage indisponible : le mode n'est simplement pas mémorisé.
+    }
   }
 
   private sleep(ms: number): Promise<void> {

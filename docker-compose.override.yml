@@ -4,15 +4,17 @@
 # accès direct à Postgres depuis l'hôte, test du backend hors reverse
 # proxy...). Un déploiement en production n'utilise que docker-compose.yml
 # (ce fichier ne doit pas y être copié) et reste donc fermé.
+# Les ports ne sont ouverts que sur 127.0.0.1 : jamais accessibles depuis
+# une autre machine du réseau.
 services:
   postgres:
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
 
   backend:
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
 
   frontend:
     ports:
-      - "4200:80"
+      - "127.0.0.1:4200:80"

@@ -13,8 +13,9 @@ export const userSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  name: z.string().min(1),
-  password: z.string().min(1),
+  name: z.string().min(1).max(100),
+  // bcrypt ne prend en compte que les 72 premiers octets.
+  password: z.string().min(1).max(72),
 });
 
 /** Utilisateur authentifié tel que renvoyé par `POST /auth/login` (jamais le mot de passe). */

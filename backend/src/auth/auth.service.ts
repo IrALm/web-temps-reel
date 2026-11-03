@@ -9,6 +9,13 @@ export type AuthenticatedUser = {
   role: UserRole;
 };
 
+/**
+ * Hash comparé quand le nom n'existe pas : la réponse prend alors le même
+ * temps qu'un mauvais mot de passe, ce qui empêche de deviner les noms de
+ * comptes existants en mesurant la durée de la requête.
+ */
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
+
 @Injectable()
 export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
@@ -18,14 +25,9 @@ export class AuthService {
     password: string,
   ): Promise<AuthenticatedUser> {
     const user = await this.prisma.user.findFirst({where: {name}});
+    const isValid = await bcrypt.compare(password, user?.password ?? DUMMY_HASH);
 
-    if (!user) {
-      throw new UnauthorizedException('Identifiants invalides');
-    }
-
-    const isValid = await bcrypt.compare(password, user.password);
-
-    if (!isValid) {
+    if (!user || !isValid) {
       throw new UnauthorizedException('Identifiants invalides');
     }
 

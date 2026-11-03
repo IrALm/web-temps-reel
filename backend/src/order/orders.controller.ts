@@ -9,7 +9,6 @@ import {
   Post,
   Query,
   Sse,
-  UnauthorizedException,
 } from '@nestjs/common';
 import {
   orderCreateCommandSchema,
@@ -17,7 +16,8 @@ import {
   type OrderCreateCommand,
   type UpdateOrderStatus,
 } from '@resto/shared';
-import {AuthService} from '../auth/auth.service.js';
+import type {AuthenticatedUser} from '../auth/auth.service.js';
+import {CurrentUser} from '../auth/session.guard.js';
 import {ZodValidationPipe} from '../common/zod-validation.pipe.js';
 import {OrderAuthorizationService} from './order-authorization.service.js';
 import {OrderSseService} from './order-sse.service.js';
@@ -30,7 +30,6 @@ export class OrdersController {
     private readonly orderService: OrderService,
     private readonly orderUpdates: OrderUpdatesService,
     private readonly orderSse: OrderSseService,
-    private readonly authService: AuthService,
     private readonly orderAuth: OrderAuthorizationService,
   ) {}
 
@@ -65,17 +64,14 @@ export class OrdersController {
   }
 
   /**
-   * Comme pour Socket.IO : l'identité vient de `x-user-id` (résolue côté
-   * serveur), jamais d'un `waiterId` fourni dans le corps de la requête.
-   * Simplification pédagogique — un vrai déploiement utiliserait un token
-   * signé plutôt qu'un identifiant brut dans un header.
+   * L'identité vient de la session (cookie JWT vérifié par SessionGuard),
+   * jamais d'un `waiterId` fourni dans le corps de la requête.
    */
   @Post()
-  async create(
-    @Headers('x-user-id') userId: string | undefined,
+  create(
+    @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(orderCreateCommandSchema)) body: OrderCreateCommand,
   ) {
-    const user = await this.requireUser(userId);
     if (!this.orderAuth.canCreate(user.role)) {
       throw new ForbiddenException('Ce rôle ne peut pas créer de commande');
     }
@@ -83,13 +79,12 @@ export class OrdersController {
   }
 
   @Patch(':id/status')
-  async updateStatus(
-    @Headers('x-user-id') userId: string | undefined,
+  updateStatus(
+    @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(updateOrderStatusSchema))
     body: UpdateOrderStatus,
   ) {
-    const user = await this.requireUser(userId);
     if (!this.orderAuth.canUpdateStatus(user.role, body.requestedStatus)) {
       throw new ForbiddenException('Ce rôle ne peut pas appliquer cette transition');
     }
@@ -98,16 +93,5 @@ export class OrdersController {
       body.expectedStatus,
       body.requestedStatus,
     );
-  }
-
-  private async requireUser(userId: string | undefined) {
-    if (!userId) {
-      throw new UnauthorizedException('En-tête x-user-id manquant');
-    }
-    const user = await this.authService.findById(userId);
-    if (!user) {
-      throw new UnauthorizedException('Utilisateur inconnu');
-    }
-    return user;
   }
 }

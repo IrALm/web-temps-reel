@@ -8,9 +8,9 @@ import {z} from 'zod';
  */
 export const chatMessageCreateCommandSchema = z.object({
   type: z.literal('chat:message:create'),
-  clientMessageId: z.string().min(1),
-  channelId: z.string().min(1),
-  content: z.string().min(1),
+  clientMessageId: z.string().min(1).max(100),
+  channelId: z.string().min(1).max(100),
+  content: z.string().trim().min(1).max(1000),
 });
 
 export type ChatMessageCreateCommand = z.infer<

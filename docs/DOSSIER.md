@@ -17,7 +17,7 @@ RestoCommande est un tableau de commandes partagé en temps réel entre le serve
 7. [Chat](#7-chat)
 8. [Salles Socket.IO et autorisations](#8-salles-socketio-et-autorisations)
 9. [Événements, commandes et endpoints](#9-événements-commandes-et-endpoints)
-10. [Authentification et validation](#10-authentification-et-validation)
+10. [Sécurité](#10-sécurité)
 11. [Déploiement Docker](#11-déploiement-docker)
 
 ---
@@ -56,9 +56,9 @@ Le besoin est aussi **pédagogique** : comparer concrètement, dans une même ap
 
 | Rôle | Compte de démo | Écran ([orders-board.component.html](../frontend/src/app/features/orders/orders-board.component.html)) |
 |---|---|---|
-| `waiter` | Bob Waiter | Formulaire de commande (n° de table, quantités par plat, contraintes du type « sans oignon ») + liste de ses propres commandes |
-| `cook` | Chloe Cook | Colonnes « À préparer » / « En préparation » / « Servies », avec les boutons pour faire avancer le statut |
-| `manager` | Alice Manager | Une carte par table, compteurs (en cours / servies / annulées), bouton « Annuler » sur les commandes non terminées |
+| `waiter` | Bob Waiter | Formulaire de commande (n° de table, quantités par plat, contraintes du type « sans oignon »), avec le **total en direct** et le bouton d'envoi collés en bas de l'écran ; liste de ses commandes **en cours** (à valider, en préparation), avec leur prix |
+| `cook` | Chloe Cook | Grilles « À préparer » et « En préparation », **la plus ancienne en premier** (c'est elle qu'on prépare d'abord), avec l'heure et un compteur par colonne ; les 12 dernières commandes servies |
+| `manager` | Alice Manager | Grille de cartes par table sur toute la largeur, compteurs (en cours / servies / annulées) ; sur chaque commande active : faire avancer le statut, et **annuler en deux clics** (le premier demande confirmation, abandonnée au bout de 4 s) |
 
 Le mot de passe des comptes est `password123`. Les comptes et le menu sont créés par [seed.js](../backend/prisma/seed.js).
 
@@ -66,9 +66,12 @@ Fonctionnalités communes à tous les rôles :
 - **sélecteur de mode** ([mode-selector.component.ts](../frontend/src/app/shared/mode-selector/mode-selector.component.ts)) pour choisir le mécanisme qui reçoit les mises à jour (WebSocket natif par défaut) ;
 - **panneau de performance** ([performance-panel.component.ts](../frontend/src/app/shared/performance-panel/performance-panel.component.ts)), qui liste chaque requête, événement ou changement d'état de connexion, avec sa latence ;
 - **carrousel de photos** des plats sur chaque commande ([order-photo-carousel.component.ts](../frontend/src/app/shared/order-photo-carousel/order-photo-carousel.component.ts)) ;
-- **chat d'équipe** (page `/chat`), voir [§7](#7-chat).
+- **chat d'équipe** (page `/chat`), voir [§7](#7-chat) ;
+- **messages d'action** ([http-error.ts](../frontend/src/app/shared/http-error.ts)) : bandeau vert (succès) ou rouge (erreur), fermable et qui disparaît seul après 6 s. Les erreurs du serveur sont traduites en phrases claires : champ et limite pour une validation (« Numéro de table : 999 maximum. »), numéro de table et statut pour un conflit, sans jamais d'identifiant technique. Les cas simples (table manquante, aucun plat) sont vérifiés avant l'envoi ;
+- le **mode choisi est mémorisé** dans le navigateur et retrouvé au rechargement ;
+- l'heure des commandes est affichée seule pour le jour même, avec la date sinon.
 
-Les routes `/orders` et `/chat` sont protégées par [auth.guard.ts](../frontend/src/app/core/guards/auth.guard.ts) : sans session, l'utilisateur est redirigé vers `/login`.
+Les routes `/orders` et `/chat` sont protégées par [auth.guard.ts](../frontend/src/app/core/guards/auth.guard.ts) : sans session valide (vérifiée auprès du serveur), l'utilisateur est redirigé vers `/login`. Toute l'API exige une session, voir [§10](#10-sécurité).
 
 ## 3. Architecture
 
@@ -136,6 +139,8 @@ Défini dans [schema.prisma](../backend/prisma/schema.prisma) :
 | `OrderItem` | `orderId`, `menuItemId`, `quantity`, `constraints[]` |
 | `ChatMessage` | `channelId`, `authorId`, `content` |
 | `Event` | `id` (autoincrement), `type`, `payload` (JSON), `createdAt` |
+| `Session` | `userId`, `createdAt`, `revokedAt` — une connexion (voir [§10.1](#101-authentification--token-daccès--refresh-token)) |
+| `RefreshToken` | `sessionId`, `tokenHash` (SHA-256), `expiresAt`, `usedAt` |
 
 Les photos du menu sont des fichiers locaux servis depuis [frontend/public/menu/](../frontend/public/menu), sauf celle de la Salade César, qui est une URL externe.
 
@@ -284,7 +289,7 @@ Pour SSE, WebSocket et Socket.IO, le panneau de performance affiche une latence 
 
 | Fichier | Rôle |
 |---|---|
-| [ws-upgrade.router.ts](../backend/src/realtime/ws-upgrade.router.ts) — `WsUpgradeRouter` | Seul écouteur `upgrade` du serveur HTTP ; route vers le bon `WebSocketServer` (`noServer: true`) selon le chemin (`/ws/orders`, `/ws/chat`) et détruit la socket si le chemin est inconnu |
+| [ws-upgrade.router.ts](../backend/src/realtime/ws-upgrade.router.ts) — `WsUpgradeRouter` | Seul écouteur `upgrade` du serveur HTTP ; route vers le bon `WebSocketServer` (`noServer: true`) selon le chemin (`/ws/orders`, `/ws/chat`) ; détruit la socket si le chemin est inconnu, répond `401` si le cookie de session est absent ou invalide |
 | [order-ws.gateway.ts](../backend/src/order/order-ws.gateway.ts) — `OrderWsGateway` | À la connexion, rejoue les événements `id > after` ; ensuite, diffuse chaque nouvel événement à tous les clients connectés (`Set<WebSocket>`) |
 | `startWebSocket()` | `new WebSocket('/ws/orders?after=...')`, `onmessage` → `applyEvent()` |
 
@@ -318,8 +323,8 @@ sequenceDiagram
 
 | Fichier | Rôle |
 |---|---|
-| [realtime.gateway.ts](../backend/src/realtime/realtime.gateway.ts) — `RealtimeGateway` | Authentifie au handshake, place le client dans les salles, diffuse `order:created` / `order:status-updated` à la salle `restaurant:main` |
-| `startSocketIo()` | `io(origin, {auth: {userId}})` ; à chaque `connect`, recharge la liste complète via `GET /api/orders`, puis applique les événements reçus |
+| [realtime.gateway.ts](../backend/src/realtime/realtime.gateway.ts) — `RealtimeGateway` | Authentifie au handshake (middleware `server.use`), place le client dans les salles, diffuse `order:created` / `order:status-updated` à la salle `restaurant:main` |
+| `startSocketIo()` | `io(origin)` (le cookie de session accompagne le handshake) ; à chaque `connect`, recharge la liste complète via `GET /api/orders`, puis applique les événements reçus |
 
 Le rattrapage se fait en rechargeant la liste à la reconnexion (gérée par `socket.io-client`), et non par un curseur `eventId`.
 
@@ -327,13 +332,13 @@ Le rattrapage se fait en rechargeant la liste à la reconnexion (gérée par `so
 sequenceDiagram
     participant C as socket.io-client
     participant G as RealtimeGateway
-    participant Auth as AuthService
+    participant Auth as SessionService
     participant REST as OrdersController
     participant Em as EventEmitter2
 
-    C->>G: connect (auth: {userId})
-    G->>Auth: findById(userId)
-    Auth-->>G: {id, name, role} (sinon déconnexion)
+    C->>G: handshake (Cookie: resto_session=<JWT>)
+    G->>Auth: authenticate(cookie)
+    Auth-->>G: {id, name, role} (sinon connect_error)
     G->>G: join(restaurant:main, ...)
     C->>REST: GET /api/orders (snapshot)
     Em->>G: order_created
@@ -366,18 +371,19 @@ Le gateway accepte aussi des commandes `order:create` et `order:status:update`, 
 
 Côté interface ([chat.component.ts](../frontend/src/app/features/chat/chat.component.ts), [chat-socket.service.ts](../frontend/src/app/core/services/chat-socket.service.ts)) :
 - le chat passe **toujours par Socket.IO**, indépendamment du sélecteur de mode ;
-- les canaux sont `restaurant-general` (« Général ») et un canal `order-<id>` pour chaque commande non annulée ;
+- les canaux sont `restaurant-general` (« Général ») et un canal `order-<id>` pour chaque commande non annulée. La page charge elle-même les commandes (`GET /api/orders`) et recharge cette liste à chaque `order:created` / `order:status-updated` reçu par la socket du chat : les canaux sont donc à jour même en ouvrant `/chat` directement ou en rechargeant la page ;
 - à l'ouverture d'un canal : historique chargé via `GET /api/chat/:channelId/messages`, puis `chat:channel:join` ;
-- l'envoi se fait par `chat:message:create` ; seuls les messages du canal actif sont affichés ;
+- l'envoi se fait par `chat:message:create`, avec **accusé de réception** : le brouillon n'est vidé qu'une fois le message accepté. En cas de refus, un message d'erreur s'affiche au-dessus du champ et le texte est conservé. Le champ est limité à 1000 caractères, avec un compteur dans les 100 derniers ;
+- seuls les messages du canal actif sont affichés ;
 - les noms des auteurs viennent de `GET /api/users`.
 
-Côté serveur, [chat.service.ts](../backend/src/chat/chat.service.ts) enregistre le message puis publie `chat_message_created`. `RealtimeGateway` le diffuse à la salle `channel:<channelId>`.
+Côté serveur, [chat.service.ts](../backend/src/chat/chat.service.ts) n'accepte que les canaux existants (`channelExists()` : le canal général ou `order-<id>` d'une commande existante), enregistre le message puis publie `chat_message_created`. `RealtimeGateway` le diffuse à la salle `channel:<channelId>`.
 
-Le backend expose aussi un chat en WebSocket natif, `/ws/chat` ([chat-ws.gateway.ts](../backend/src/chat/chat-ws.gateway.ts)) : l'auteur est passé dans l'URL (`?authorId=`), le serveur renvoie un accusé de réception et diffuse chaque nouveau message à tous les clients connectés. Aucun écran de l'interface ne l'utilise.
+Le backend expose aussi un chat en WebSocket natif, `/ws/chat` ([chat-ws.gateway.ts](../backend/src/chat/chat-ws.gateway.ts)) : l'auteur est l'utilisateur de la session vérifiée à l'upgrade, le serveur renvoie un accusé de réception et diffuse chaque nouveau message à tous les clients connectés. Aucun écran de l'interface ne l'utilise.
 
 ## 8. Salles Socket.IO et autorisations
 
-À la connexion (`handleConnection`), le rôle est lu en base à partir de `userId`, et le client rejoint :
+À la connexion, le middleware d'authentification résout l'utilisateur à partir du cookie de session (rôle relu en base), puis `handleConnection` place le client dans :
 
 | Salle | Qui |
 |---|---|
@@ -385,7 +391,7 @@ Le backend expose aussi un chat en WebSocket natif, `/ws/chat` ([chat-ws.gateway
 | `channel:restaurant-general` | Tout le monde |
 | `restaurant:main:kitchen` | `cook`, `manager` |
 | `restaurant:main:service` | `waiter`, `manager` |
-| `channel:<id>` | Rejointe à la demande via `chat:channel:join` |
+| `channel:<id>` | Rejointe à la demande via `chat:channel:join`, si le canal existe |
 
 Aucun événement n'est diffusé pour l'instant dans `restaurant:main:kitchen` ni `restaurant:main:service`.
 
@@ -415,35 +421,181 @@ Les schémas Zod sont dans [shared/src/events](../shared/src/events).
 
 | Nom | Schéma | Codes d'erreur |
 |---|---|---|
-| `order:create` | `orderCreateCommandSchema` | `forbidden`, `invalid_payload`, `server_error` |
+| `order:create` | `orderCreateCommandSchema` | `forbidden`, `invalid_payload` (dont plat inconnu), `server_error` |
 | `order:status:update` | `orderStatusUpdateCommandSchema` | `forbidden`, `invalid_payload`, `conflict`, `invalid_transition`, `not_found`, `server_error` |
-| `chat:message:create` | `chatMessageCreateCommandSchema` | `forbidden`, `invalid_payload`, `server_error` |
-| `chat:channel:join` | — | `forbidden`, `invalid_payload` |
+| `chat:message:create` | `chatMessageCreateCommandSchema` | `forbidden`, `invalid_payload`, `unknown_channel`, `server_error` |
+| `chat:channel:join` | — | `forbidden`, `invalid_payload`, `unknown_channel` |
 
 **Endpoints REST** (préfixe global `/api`, défini dans [main.ts](../backend/src/main.ts))
 
 | Méthode | Route | Accès |
 |---|---|---|
-| `POST` | `/api/auth/login` | Public |
-| `GET` | `/api/users` | Public — `{id, name, role}` uniquement |
-| `GET` | `/api/menu-items` | Public |
-| `GET` | `/api/orders` | Public |
-| `GET` | `/api/orders/updates?after=` | Public |
-| `GET` | `/api/orders/stream` | Public |
-| `POST` | `/api/orders` | En-tête `x-user-id`, rôle `waiter` ou `manager` |
-| `PATCH` | `/api/orders/:id/status` | En-tête `x-user-id`, selon la transition (§8) |
-| `GET` | `/api/chat/:channelId/messages` | Public |
+| `POST` | `/api/auth/login` | Public — 5 requêtes / minute / IP ; ouvre une session, pose les cookies d'accès et de refresh |
+| `POST` | `/api/auth/refresh` | Public (cookie de refresh) — rotation : nouveaux tokens d'accès et de refresh |
+| `POST` | `/api/auth/logout` | Public — révoque la session côté serveur et supprime les deux cookies |
+| `GET` | `/api/auth/me` | Session — utilisateur courant |
+| `GET` | `/api/users` | Session — `{id, name, role}` uniquement |
+| `GET` | `/api/menu-items` | Session |
+| `GET` | `/api/orders` | Session |
+| `GET` | `/api/orders/updates?after=` | Session |
+| `GET` | `/api/orders/stream` | Session |
+| `POST` | `/api/orders` | Session, rôle `waiter` ou `manager` |
+| `PATCH` | `/api/orders/:id/status` | Session, selon la transition (§8) |
+| `GET` | `/api/chat/:channelId/messages` | Session, canal existant (sinon `404`) |
 
-`/ws/orders`, `/ws/chat` et `/socket.io/` sont gérés en dehors du routeur HTTP de Nest.
+`/ws/orders`, `/ws/chat` et `/socket.io/` sont gérés en dehors du routeur HTTP de Nest ; ils exigent aussi la session (voir [§10](#10-sécurité)).
 
-## 10. Authentification et validation
+## 10. Sécurité
 
-- **Connexion** : [auth.service.ts](../backend/src/auth/auth.service.ts) compare le mot de passe au hash bcrypt et renvoie `{id, name, role}`. Le frontend stocke cette session dans `localStorage` ([auth.service.ts](../frontend/src/app/core/services/auth.service.ts)).
-- **REST** : [auth.interceptor.ts](../frontend/src/app/core/interceptors/auth.interceptor.ts) ajoute `x-user-id` à chaque requête. Le serveur relit l'utilisateur et son rôle en base (`401` si l'en-tête est absent ou l'id inconnu). Le `waiterId` d'une commande vient toujours de cet utilisateur : le schéma de création n'accepte pas de `waiterId`.
-- **Socket.IO** : `auth: {userId}` au handshake, avec la même résolution en base ; un id inconnu entraîne la déconnexion.
-- **`/ws/chat`** : l'`authorId` de l'URL est utilisé tel quel, sans vérification en base.
-- Il n'y a ni token ni signature : l'identifiant utilisateur sert seul de session.
-- **Validation** : chaque entrée passe par un schéma Zod, via [zod-validation.pipe.ts](../backend/src/common/zod-validation.pipe.ts) en REST et `safeParse` dans les gateways.
+### 10.1 Authentification : token d'accès + refresh token
+
+Une connexion ouvre une **session**, enregistrée en base (table `Session`). Elle repose sur deux tokens, tous deux dans des cookies `httpOnly` que le JavaScript de la page ne peut pas lire :
+
+| | Token d'accès | Refresh token |
+|---|---|---|
+| Cookie | `resto_session` | `resto_refresh` |
+| Contenu | JWT signé HS256 : `sub` (utilisateur), `sid` (session), `exp` | 48 octets aléatoires, opaques |
+| Durée de vie | **15 min** | **7 jours**, renouvelés à chaque rotation |
+| Envoyé à | toute l'origine (`Path=/`) : REST, SSE, WebSocket, Socket.IO | uniquement `/api/auth/*` (`Path=/api/auth`) |
+| Stockage serveur | aucun (vérifié par signature) | **hash SHA-256** dans `RefreshToken`, jamais la valeur |
+| Utilisation | à chaque requête | une seule fois (rotation) |
+
+```mermaid
+sequenceDiagram
+    participant N as Navigateur
+    participant A as AuthController
+    participant S as SessionService
+    participant DB as PostgreSQL
+
+    N->>A: POST /api/auth/login {name, password}
+    A->>DB: utilisateur + comparaison bcrypt
+    A->>S: open(user)
+    S->>DB: INSERT Session, INSERT RefreshToken(hash)
+    A-->>N: 200 + Set-Cookie resto_session (15 min) + resto_refresh (7 j)
+    N->>S: requêtes (Cookie: resto_session)
+    S->>S: signature + expiration du JWT
+    S->>DB: session non révoquée ? utilisateur et rôle actuels
+    Note over N: 15 min plus tard, le token d'accès a expiré
+    N->>A: requête → 401
+    N->>A: POST /api/auth/refresh (Cookie: resto_refresh)
+    A->>S: refresh()
+    S->>DB: token marqué utilisé + nouveau RefreshToken
+    A-->>N: 200 + nouveaux cookies resto_session et resto_refresh
+    N->>A: requête rejouée → 200
+```
+
+| Fichier | Rôle |
+|---|---|
+| [session.service.ts](../backend/src/auth/session.service.ts) — `SessionService` | `open` (login), `authenticate` (vérifie un token d'accès), `refresh` (rotation), `close` (déconnexion), construction des cookies |
+| [auth.module.ts](../backend/src/auth/auth.module.ts) | Configure `@nestjs/jwt` : HS256 uniquement, expiration 15 min, secret `JWT_SECRET` |
+| [session.guard.ts](../backend/src/auth/session.guard.ts) — `SessionGuard` | Guard **global** : toute route REST exige un token d'accès valide, sauf celles marquées `@Public()` (login, refresh, logout) ; expose l'utilisateur via `@CurrentUser()` |
+| [auth.controller.ts](../backend/src/auth/auth.controller.ts) | `POST /login`, `POST /refresh`, `POST /logout`, `GET /me` |
+| [schema.prisma](../backend/prisma/schema.prisma) — `Session`, `RefreshToken` | Sessions et refresh tokens (hachés) |
+
+**Rotation et détection de vol.** Chaque `POST /api/auth/refresh` consomme le refresh token présenté et en émet un nouveau. Le marquage « utilisé » est atomique (`updateMany … where usedAt = null`) : si deux requêtes arrivent en même temps, une seule fait la rotation.
+- Token déjà utilisé, présenté **moins de 10 s** après : c'est presque toujours un autre onglet qui a rafraîchi au même moment. Le serveur renvoie seulement un nouveau token d'accès.
+- Token déjà utilisé, présenté **après ce délai** : un token consommé ne devrait plus circuler, il a donc probablement été copié. **Toute la session est révoquée** : le voleur comme l'utilisateur légitime doivent se reconnecter.
+- Token inconnu, expiré, ou session révoquée : `401`, et les deux cookies sont supprimés.
+
+**Révocation immédiate.** Le token d'accès porte l'identifiant de session (`sid`), et chaque vérification relit cette session en base. Une déconnexion (`POST /api/auth/logout`) révoque la session côté serveur : un token d'accès copié avant la déconnexion est refusé **tout de suite**, sans attendre ses 15 min. Il en va de même pour une session révoquée après une réutilisation.
+
+**Pourquoi des cookies plutôt qu'un en-tête `Authorization` ?** `EventSource` (SSE) et `new WebSocket()` ne permettent pas d'ajouter d'en-tête. Le cookie, lui, accompagne aussi ces connexions, ce qui donne **un seul mécanisme d'authentification pour les 5 transports**.
+
+**Attributs des cookies**
+
+| Attribut | Effet |
+|---|---|
+| `HttpOnly` | Le JavaScript de la page ne peut pas lire les tokens : une faille XSS ne permettrait pas de les voler |
+| `SameSite=Strict` | Le navigateur ne les envoie pas sur une requête venant d'un autre site : protection contre le CSRF |
+| `Secure` | Ajouté automatiquement quand la requête arrive en HTTPS (détecté via `X-Forwarded-Proto` du proxy) |
+| `Path=/api/auth` (refresh) | Le refresh token ne part que vers les routes d'authentification, jamais vers le reste de l'API ni les WebSockets |
+
+**Secret de signature.** Il est lu dans `JWT_SECRET`. S'il est absent, le backend génère au démarrage un secret aléatoire de 48 octets, jamais affiché, et le signale par un avertissement dans les logs. Les tokens d'accès en cours deviennent alors invalides à chaque redémarrage du backend. Les refresh tokens, eux, sont stockés en base et restent valables, donc le frontend obtient de nouveaux tokens d'accès **sans redemander de connexion**. En production, il faut définir `JWT_SECRET` (voir [.env.example](../.env.example)).
+
+**Où le token d'accès est vérifié**
+
+| Transport | Point de contrôle | Sans token valide |
+|---|---|---|
+| REST, long polling, SSE | `SessionGuard` (global) | `401 Unauthorized` |
+| WebSocket natif (`/ws/orders`, `/ws/chat`) | [ws-upgrade.router.ts](../backend/src/realtime/ws-upgrade.router.ts), avant d'accepter l'upgrade | Réponse `401`, socket fermée |
+| Socket.IO | Middleware `server.use()` dans [realtime.gateway.ts](../backend/src/realtime/realtime.gateway.ts) | `connect_error: unauthorized` |
+
+Pour Socket.IO, l'authentification se fait dans un middleware, et non dans `handleConnection`. Ce dernier étant asynchrone, des messages pouvaient arriver avant la fin de la vérification. Avec le middleware, la connexion n'est acceptée qu'une fois l'utilisateur résolu.
+
+**Côté frontend : renouvellement transparent**
+
+- [auth.service.ts](../frontend/src/app/core/services/auth.service.ts) — `refresh()` : un seul appel à `/api/auth/refresh` à la fois. Les requêtes qui reçoivent un 401 en même temps attendent le même résultat.
+- **Renouvellement anticipé** toutes les 10 min tant que l'utilisateur est connecté. Les connexions longues (SSE, WebSocket, Socket.IO) trouvent ainsi toujours un token valide quand elles se reconnectent.
+- **Renouvellement à la demande**, quand un token d'accès a quand même expiré (onglet en veille, redémarrage du backend…) :
+
+| Transport | Réaction au refus |
+|---|---|
+| HttpClient (actions, chargement des listes) | [auth.interceptor.ts](../frontend/src/app/core/interceptors/auth.interceptor.ts) : sur `401`, refresh puis **requête rejouée** une fois |
+| Polling, long polling (`fetch`) | Sur `401`, refresh puis requête suivante |
+| SSE | Sur un refus, `EventSource` abandonne définitivement : refresh, puis réouverture du flux à partir du dernier événement reçu |
+| WebSocket natif | Upgrade refusé avant ouverture : refresh puis une nouvelle tentative |
+| Socket.IO (commandes et chat) | `connect_error: unauthorized` : refresh puis `socket.connect()` |
+
+- Si le refresh échoue (session révoquée, ou plus de 7 jours sans activité), l'utilisateur revient à l'écran de connexion.
+- [auth.guard.ts](../frontend/src/app/core/guards/auth.guard.ts) : avant d'ouvrir `/orders` ou `/chat`, vérifie une fois par chargement de page que la session est valide (`GET /api/auth/me`, avec refresh automatique si besoin).
+- Le `localStorage` ne garde que `{id, name, role}` pour l'affichage. Il ne donne aucun droit côté serveur.
+
+### 10.2 Autorisations
+
+- L'identité vient **toujours** de la session, jamais d'une valeur envoyée par le client. Le `waiterId` d'une commande et l'auteur d'un message de chat sont ceux de l'utilisateur connecté, et le schéma de création de commande n'accepte même pas de `waiterId`.
+- Le rôle est relu en base à chaque vérification du token d'accès : un changement de rôle ou une suppression de compte s'applique immédiatement.
+- Les droits par rôle sont centralisés dans `OrderAuthorizationService` (voir [§8](#8-salles-socketio-et-autorisations)) et appliqués de la même façon en REST et en Socket.IO.
+- **Canaux de chat** : seuls le canal général et les canaux `order-<id>` de commandes existantes sont acceptés, pour l'historique (`404` sinon), l'envoi et `chat:channel:join` (`unknown_channel`).
+
+### 10.3 Protection du login
+
+- Mots de passe hachés avec **bcrypt** (coût 10), jamais renvoyés : `GET /api/users` n'expose que `{id, name, role}`.
+- Message identique, que le nom soit inconnu ou le mot de passe faux. Quand le nom n'existe pas, le serveur fait quand même une comparaison bcrypt sur un hash factice : la durée de réponse ne révèle donc pas si un compte existe.
+- **Limitation des tentatives** (`@nestjs/throttler`) : 5 requêtes de login par minute et par adresse IP, puis `429 Too Many Requests`. L'écran de connexion affiche alors « Trop de tentatives ». Le backend lit la vraie IP du client dans les en-têtes du proxy (`trust proxy` limité aux adresses du réseau privé Docker).
+
+### 10.4 Validation des entrées
+
+Chaque entrée passe par un schéma Zod de [shared/](../shared/src) : [zod-validation.pipe.ts](../backend/src/common/zod-validation.pipe.ts) côté REST, `safeParse` dans les gateways. Les schémas fixent des **tailles maximales**, pour qu'un client ne puisse pas remplir la base :
+
+| Champ | Limite |
+|---|---|
+| `tableNumber` | 1 à 999 |
+| Plats par commande | 1 à 50, quantité 1 à 99 |
+| Contraintes d'un plat | 10 au maximum, 200 caractères chacune |
+| Message de chat | 1 à 1000 caractères (espaces retirés aux extrémités) |
+| Identifiants (`channelId`, `clientMessageId`…) | 100 caractères |
+| Login | nom 100, mot de passe 72 caractères (limite de bcrypt) |
+
+Un plat inexistant dans une commande renvoie `400 Bad Request` (au lieu d'une erreur 500 de la base).
+
+### 10.5 Réseau et en-têtes HTTP
+
+- **Pas de CORS** : le frontend et l'API sont sur la même origine derrière le proxy. Aucune autre origine n'est autorisée, ni en REST, ni en Socket.IO.
+- **En-têtes de sécurité** ajoutés par le proxy ([proxy/nginx.conf](../proxy/nginx.conf)) :
+
+| En-tête | Valeur / rôle |
+|---|---|
+| `Content-Security-Policy` | Scripts uniquement depuis l'origine (`script-src 'self'`) ; images locales et `www.themealdb.com` ; polices Google Fonts ; connexions (fetch, WebSocket) vers l'origine uniquement ; page non intégrable dans un iframe (`frame-ancestors 'none'`) |
+| `X-Frame-Options: DENY` | Anti-clickjacking (navigateurs anciens) |
+| `X-Content-Type-Options: nosniff` | Le navigateur ne devine pas le type d'un fichier |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Permissions-Policy` | Caméra, micro et géolocalisation désactivés |
+
+- Pour que la CSP n'ait pas besoin d'autoriser les scripts inline, le build Angular n'insère plus de CSS critique avec un `onload` inline (`inlineCritical: false` dans [angular.json](../frontend/angular.json)).
+- `server_tokens off` (version de nginx masquée) et `x-powered-by` désactivé côté Express.
+- **Secrets** : identifiants Postgres et `JWT_SECRET` lus depuis un `.env` non commité ([.env.example](../.env.example)), avec des valeurs de développement par défaut.
+- Les ports de développement (`docker-compose.override.yml`) ne sont ouverts que sur `127.0.0.1`. En production, seul le port 80 du proxy est exposé.
+
+### 10.6 Limites connues
+
+- **Connexions longues** : une connexion SSE ou WebSocket déjà ouverte n'est pas coupée quand la session est révoquée. Le token n'est vérifié qu'à l'ouverture, alors que les requêtes REST sont refusées immédiatement.
+- **Pas de durée maximale absolue** : une session utilisée au moins une fois par semaine reste ouverte indéfiniment, puisque chaque rotation repousse l'expiration de 7 jours. On pourrait ajouter une limite (par exemple 30 jours) sur `Session`.
+- **Pas de « déconnecter tous mes appareils »** : les sessions d'un utilisateur sont en base, et ce serait une simple révocation par `userId`, mais aucune route ne le propose.
+- Les sessions révoquées restent en base : un nettoyage périodique serait à prévoir.
+- **Compteur de tentatives en mémoire** : il est remis à zéro au redémarrage et n'est pas partagé entre plusieurs instances du backend (il faudrait un stockage Redis).
+- **Pas de HTTPS** dans la configuration Docker fournie : le cookie ne reçoit l'attribut `Secure` que derrière un proxy HTTPS. À ajouter (certificat TLS) pour un déploiement réel.
+- **Mots de passe de démonstration** faibles et identiques (`password123`), à remplacer hors démonstration.
+- Tout utilisateur connecté peut lire et écrire dans tous les canaux de chat existants, quel que soit son rôle.
 
 ## 11. Déploiement Docker
 
@@ -458,8 +610,9 @@ flowchart LR
 ```
 
 - [docker-compose.yml](../docker-compose.yml) : 4 services. Seul `proxy` publie un port (80).
-- [docker-compose.override.yml](../docker-compose.override.yml) : chargé automatiquement en local, il ouvre en plus `5433` (Postgres), `3000` (backend) et `4200` (frontend).
-- [proxy/nginx.conf](../proxy/nginx.conf) : `/api/orders/stream` est servi sans buffering, avec un `proxy_read_timeout` de 24 h. `/ws/` et `/socket.io/` transmettent les en-têtes `Upgrade`. Tout le reste va au frontend.
+- [docker-compose.override.yml](../docker-compose.override.yml) : chargé automatiquement en local, il ouvre en plus `5433` (Postgres), `3000` (backend) et `4200` (frontend), uniquement sur `127.0.0.1`.
+- [.env.example](../.env.example) : variables optionnelles (`POSTGRES_*`, `JWT_SECRET`) à copier dans un `.env` non commité.
+- [proxy/nginx.conf](../proxy/nginx.conf) : `/api/orders/stream` est servi sans buffering, avec un `proxy_read_timeout` de 24 h. `/ws/` et `/socket.io/` transmettent les en-têtes `Upgrade`. Tout le reste va au frontend. Le proxy ajoute aussi les en-têtes de sécurité ([§10.5](#105-réseau-et-en-têtes-http)).
 - [frontend/Dockerfile](../frontend/Dockerfile) : build Angular, puis copie des fichiers dans nginx (`index.csr.html` renommé en `index.html`). [frontend/nginx.conf](../frontend/nginx.conf) renvoie toute route inconnue vers `index.html`.
 - [backend/Dockerfile](../backend/Dockerfile) : au démarrage, exécute `prisma migrate deploy`, puis `seed.js` (idempotent, via `upsert`), puis `node dist/main`.
 - Le frontend utilise des chemins relatifs (`/api`) et construit les URL WebSocket à partir de `window.location` ([config.ts](../frontend/src/app/core/config.ts)).

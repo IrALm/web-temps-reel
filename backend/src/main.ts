@@ -1,16 +1,18 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule, ObserveInstrument } from './app.module.js';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { AppModule } from './app.module.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
-  });
-  // Dev uniquement : le frontend Angular tourne sur un port différent
-  // (4200) — REST/SSE passent par le fetch du navigateur et sont donc
-  // soumis à CORS (Socket.IO et le WebSocket natif ont leur propre gestion,
-  // configurée séparément). En prod, tout passe par le même reverse proxy
-  // nginx (même origine), donc ceci ne sert plus mais reste inoffensif.
-  app.enableCors({origin: true, credentials: true});
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Pas de CORS : le frontend et l'API sont servis sur la même origine par
+  // le reverse proxy nginx — aucune autre origine n'a à appeler l'API.
+  //
+  // Le backend n'est joint qu'à travers le proxy (réseau Docker privé) :
+  // on fait confiance à ses en-têtes X-Forwarded-* pour connaître la vraie
+  // IP du client (limitation des tentatives de login) et le protocole
+  // (cookie `Secure` en HTTPS).
+  app.set('trust proxy', 'loopback, uniquelocal');
+  app.disable('x-powered-by');
   // Toutes les routes REST (dont le SSE, qui est une route @Controller
   // normale côté Nest) passent sous /api — nécessaire pour les distinguer
   // des routes Angular sur la même origine derrière le reverse proxy

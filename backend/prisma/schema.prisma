@@ -41,6 +41,7 @@ model User {
 
   orders       Order[]
   chatMessages ChatMessage[]
+  sessions     Session[]
 }
 
 model MenuItem {
@@ -91,4 +92,34 @@ model Event {
   type      EventType
   payload   Json
   createdAt DateTime  @default(now())
+}
+
+/// Une session = une connexion (un navigateur). Le token d'accès (JWT) porte
+/// son id : révoquer la session (déconnexion, réutilisation d'un refresh
+/// token) invalide immédiatement tous ses tokens.
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@index([userId])
+}
+
+/// Refresh token opaque, à usage unique (rotation) : seul son hash SHA-256
+/// est stocké, jamais la valeur envoyée au navigateur.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  sessionId String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
 }

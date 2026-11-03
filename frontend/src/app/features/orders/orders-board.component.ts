@@ -7,10 +7,24 @@ import {AuthService} from '../../core/services/auth.service';
 import {type MenuItemWithId, MenuApiService} from '../../core/services/menu-api.service';
 import {type OrderWithId, OrdersApiService} from '../../core/services/orders-api.service';
 import {RealtimeOrdersService} from '../../core/services/realtime-orders.service';
+import {describeHttpError} from '../../shared/http-error';
 import {ModeSelectorComponent} from '../../shared/mode-selector/mode-selector.component';
 import {ORDER_STATUS_META} from '../../shared/order-status';
 import {OrderPhotoCarouselComponent} from '../../shared/order-photo-carousel/order-photo-carousel.component';
 import {PerformancePanelComponent} from '../../shared/performance-panel/performance-panel.component';
+
+/** Bornes du numéro de table, identiques au schéma serveur (orderSchema). */
+const TABLE_MIN = 1;
+const TABLE_MAX = 999;
+/** Commandes servies affichées en cuisine (les plus récentes) : la liste ne grossit pas sans fin. */
+const SERVED_SHOWN = 12;
+const NOTICE_DURATION_MS = 6000;
+const CANCEL_CONFIRM_MS = 4000;
+
+type Notice = {kind: 'error' | 'success'; text: string};
+
+const byOldest = (a: OrderWithId, b: OrderWithId) => a.createdAt.localeCompare(b.createdAt);
+const byNewest = (a: OrderWithId, b: OrderWithId) => b.createdAt.localeCompare(a.createdAt);
 
 @Component({
   selector: 'app-orders-board',
@@ -34,11 +48,17 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
 
   protected readonly statusMeta = ORDER_STATUS_META;
+  protected readonly tableMin = TABLE_MIN;
+  protected readonly tableMax = TABLE_MAX;
   protected readonly perfOpen = signal(
     typeof window === 'undefined' || window.innerWidth > 860,
   );
   protected readonly menu = signal<MenuItemWithId[]>([]);
-  protected readonly actionError = signal<string | null>(null);
+  protected readonly notice = signal<Notice | null>(null);
+  /** Commande dont l'annulation attend une confirmation (second clic). */
+  protected readonly confirmingCancel = signal<string | null>(null);
+  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  private confirmTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly role = computed(() => this.auth.user()?.role);
   protected readonly roleLabel = computed(() => {
@@ -54,27 +74,30 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     }
   });
 
+  /** Commandes du serveur encore actives (servies et annulées exclues). */
   protected readonly myOrders = computed(() => {
     const me = this.auth.user()?.id;
     return this.realtime
       .orders()
-      .filter((o) => o.waiterId === me)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      .filter((o) => o.waiterId === me && (o.status === 'pending' || o.status === 'in_preparation'))
+      .sort(byNewest);
   });
 
+  // Cuisine : la commande la plus ancienne en premier — c'est elle qu'on prépare d'abord.
   protected readonly todo = computed(() =>
-    this.realtime.orders().filter((o) => o.status === 'pending'),
+    this.realtime.orders().filter((o) => o.status === 'pending').sort(byOldest),
   );
   protected readonly inProgress = computed(() =>
-    this.realtime.orders().filter((o) => o.status === 'in_preparation'),
+    this.realtime.orders().filter((o) => o.status === 'in_preparation').sort(byOldest),
   );
-  protected readonly ready = computed(() =>
-    this.realtime.orders().filter((o) => o.status === 'served'),
+  private readonly served = computed(() =>
+    this.realtime.orders().filter((o) => o.status === 'served').sort(byNewest),
   );
+  protected readonly ready = computed(() => this.served().slice(0, SERVED_SHOWN));
+  protected readonly hiddenServed = computed(() => Math.max(0, this.served().length - SERVED_SHOWN));
 
-  /** Vue Responsable : une carte par table (plutôt qu'une ligne par commande)
-   * pour voir plusieurs tables côte à côte d'un coup d'œil ; les commandes
-   * d'une même table restent groupées et empilées à l'intérieur de sa carte. */
+  /** Vue Responsable : une carte par table, en grille ; les commandes d'une
+   * même table restent groupées à l'intérieur de sa carte. */
   protected readonly tableGroups = computed(() => {
     const groups = new Map<number, OrderWithId[]>();
     for (const order of this.realtime.orders()) {
@@ -86,10 +109,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
       }
     }
     return [...groups.entries()]
-      .map(([tableNumber, orders]) => ({
-        tableNumber,
-        orders: orders.sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-      }))
+      .map(([tableNumber, orders]) => ({tableNumber, orders: orders.sort(byNewest)}))
       .sort((a, b) => a.tableNumber - b.tableNumber);
   });
   protected readonly countActive = computed(
@@ -97,9 +117,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
       this.realtime.orders().filter((o) => o.status === 'pending' || o.status === 'in_preparation')
         .length,
   );
-  protected readonly countServed = computed(
-    () => this.realtime.orders().filter((o) => o.status === 'served').length,
-  );
+  protected readonly countServed = computed(() => this.served().length);
   protected readonly countCancelled = computed(
     () => this.realtime.orders().filter((o) => o.status === 'cancelled').length,
   );
@@ -110,6 +128,15 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   protected table: number | null = null;
   private readonly quantities = signal<Record<string, number>>({});
   private readonly constraintTexts = signal<Record<string, string>>({});
+  protected readonly submitting = signal(false);
+
+  protected readonly formTotal = computed(() => {
+    const q = this.quantities();
+    return this.menu().reduce((sum, m) => sum + (q[m.id] ?? 0) * m.price, 0);
+  });
+  protected readonly formItemCount = computed(() =>
+    Object.values(this.quantities()).reduce((sum, n) => sum + n, 0),
+  );
 
   async ngOnInit(): Promise<void> {
     void this.realtime.setMode(this.realtime.mode());
@@ -118,10 +145,23 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.realtime.teardown();
+    this.clearTimers();
   }
 
   protected menuItemName(id: string): string {
     return this.menu().find((m) => m.id === id)?.name ?? id;
+  }
+
+  /** Heure seule pour une commande du jour, date + heure sinon (l'heure seule serait trompeuse). */
+  protected timeFormat(order: OrderWithId): string {
+    return new Date(order.createdAt).toDateString() === new Date().toDateString() ? 'HH:mm' : 'dd/MM HH:mm';
+  }
+
+  protected orderTotal(order: OrderWithId): number {
+    return order.items.reduce(
+      (sum, it) => sum + it.quantity * (this.menu().find((m) => m.id === it.menuItemId)?.price ?? 0),
+      0,
+    );
   }
 
   /** Contraintes ("sans oignon"...) de tous les plats d'une commande, à plat
@@ -139,7 +179,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   }
 
   protected incQty(id: string): void {
-    this.quantities.update((q) => ({...q, [id]: (q[id] ?? 0) + 1}));
+    this.quantities.update((q) => ({...q, [id]: Math.min(99, (q[id] ?? 0) + 1)}));
   }
 
   protected decQty(id: string): void {
@@ -163,41 +203,79 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
       }))
       .filter((i) => i.quantity > 0);
 
-    if (!this.table || items.length === 0) {
+    // Vérifications locales : un message clair plutôt qu'un aller-retour serveur.
+    const table = this.table;
+    if (table === null || !Number.isInteger(table) || table < TABLE_MIN || table > TABLE_MAX) {
+      this.showNotice('error', `Indiquez un numéro de table entre ${TABLE_MIN} et ${TABLE_MAX}.`);
+      return;
+    }
+    if (items.length === 0) {
+      this.showNotice('error', 'Ajoutez au moins un plat avec le bouton +.');
       return;
     }
 
-    await this.runAction(async () => {
-      await this.ordersApi.create({tableNumber: this.table!, items});
+    this.submitting.set(true);
+    const ok = await this.runAction(() => this.ordersApi.create({tableNumber: table, items}));
+    this.submitting.set(false);
+    if (ok) {
       this.table = null;
       this.quantities.set({});
       this.constraintTexts.set({});
-    });
+      this.showNotice('success', `Commande envoyée en cuisine pour la table ${table}.`);
+    }
   }
 
   protected async advance(order: OrderWithId, next: OrderStatus): Promise<void> {
     await this.runAction(() => this.ordersApi.updateStatus(order.id, order.status, next));
   }
 
+  /** Premier clic : demande de confirmation ; second clic (dans les 4 s) : annulation. */
   protected async cancel(order: OrderWithId): Promise<void> {
-    await this.runAction(() => this.ordersApi.updateStatus(order.id, order.status, 'cancelled'));
+    if (this.confirmingCancel() !== order.id) {
+      this.confirmingCancel.set(order.id);
+      if (this.confirmTimer) clearTimeout(this.confirmTimer);
+      this.confirmTimer = setTimeout(() => this.confirmingCancel.set(null), CANCEL_CONFIRM_MS);
+      return;
+    }
+    this.confirmingCancel.set(null);
+    const ok = await this.runAction(() =>
+      this.ordersApi.updateStatus(order.id, order.status, 'cancelled'),
+    );
+    if (ok) {
+      this.showNotice('success', `Commande de la table ${order.tableNumber} annulée.`);
+    }
+  }
+
+  protected dismissNotice(): void {
+    this.notice.set(null);
   }
 
   protected logout(): void {
     this.realtime.teardown();
-    this.auth.logout();
+    void this.auth.logout();
     void this.router.navigateByUrl('/login');
   }
 
-  private async runAction(fn: () => Promise<unknown>): Promise<void> {
-    this.actionError.set(null);
+  private async runAction(fn: () => Promise<unknown>): Promise<boolean> {
+    this.notice.set(null);
     try {
       await fn();
-    } catch (error: any) {
-      const message = error?.error?.message;
-      this.actionError.set(
-        Array.isArray(message) ? message.join(', ') : message ?? 'Action refusée.',
-      );
+      return true;
+    } catch (error) {
+      this.showNotice('error', describeHttpError(error));
+      return false;
     }
+  }
+
+  /** Bandeau qui disparaît de lui-même après quelques secondes. */
+  private showNotice(kind: Notice['kind'], text: string): void {
+    this.notice.set({kind, text});
+    if (this.noticeTimer) clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => this.notice.set(null), NOTICE_DURATION_MS);
+  }
+
+  private clearTimers(): void {
+    if (this.noticeTimer) clearTimeout(this.noticeTimer);
+    if (this.confirmTimer) clearTimeout(this.confirmTimer);
   }
 }

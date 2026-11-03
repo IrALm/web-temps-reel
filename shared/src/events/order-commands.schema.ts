@@ -8,7 +8,7 @@ import {createOrderSchema, updateOrderStatusSchema} from '../order/order.schema'
  */
 export const orderCreateCommandSchema = createOrderSchema
   .omit({waiterId: true})
-  .extend({clientOrderId: z.string().min(1).optional()});
+  .extend({clientOrderId: z.string().min(1).max(100).optional()});
 
 /**
  * Commande envoyée par le client pour faire évoluer le statut d'une

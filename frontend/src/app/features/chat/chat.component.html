@@ -40,14 +40,23 @@
         }
       </div>
 
+      @if (sendError()) {
+        <div class="send-error" role="alert">{{ sendError() }}</div>
+      }
       <div class="composer">
         <input
           type="text"
           placeholder="Écrire un message…"
+          aria-label="Message"
+          [maxlength]="maxLength"
           [(ngModel)]="draft"
+          (ngModelChange)="sendError.set(null)"
           (keyup.enter)="send()"
         />
-        <button type="button" (click)="send()" aria-label="Envoyer">
+        @if (draft.length > maxLength - 100) {
+          <span class="counter">{{ draft.length }}/{{ maxLength }}</span>
+        }
+        <button type="button" (click)="send()" [disabled]="sending()" aria-label="Envoyer">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
         </button>
       </div>

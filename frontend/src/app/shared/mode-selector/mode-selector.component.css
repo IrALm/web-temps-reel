@@ -24,8 +24,20 @@
   color: oklch(0.99 0.005 70);
 }
 
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Petits écrans : une seule ligne qui défile horizontalement, plutôt que
+   des boutons répartis sur deux lignes. */
 @media (max-width: 900px) {
   .segmented {
-    flex-wrap: wrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .segmented::-webkit-scrollbar {
+    display: none;
   }
 }
