@@ -1,11 +1,22 @@
-node_modules
-backend/node_modules
-frontend/node_modules
-shared/node_modules
-
-dist
-.git
-.env
-*.log
+# Dépendances et builds locaux (réinstallés / recompilés dans l'image)
+**/node_modules
+**/dist
+**/.angular
+**/out-tsc
 coverage
-.angular
+
+# Inutile au build
+.git
+.github
+.claude
+.vscode
+.idea
+docs
+README.md
+frontend/design
+**/*.spec.ts
+**/*.log
+.env
+.env.*
+!.env.example
+docker-compose*.yml

@@ -13,24 +13,30 @@ export type CreateOrderInput = CreateOrder;
 
 /** Libellés affichés à l'utilisateur dans les messages d'erreur (mêmes que l'interface). */
 const STATUS_LABELS: Record<OrderStatus, string> = {
-  pending: 'À valider',
+  pending: 'À préparer',
   in_preparation: 'En préparation',
+  ready: 'Prête au passe',
   served: 'Servie',
   cancelled: 'Annulée',
 };
 
 /**
- * Transitions valides pour le cycle de vie simplifié d'une commande :
- * pending -> in_preparation -> served
- * pending | in_preparation -> cancelled
- * served et cancelled sont des états terminaux.
+ * Transitions valides du cycle de vie d'une commande :
+ * pending -> in_preparation -> ready (prête au passe) -> served
+ * pending | in_preparation | ready -> cancelled
+ * served -> ready : annulation d'un « servie » tapé par erreur, seulement
+ * pendant UNDO_SERVED_MS. cancelled est terminal.
  */
 const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   pending: ['in_preparation', 'cancelled'],
-  in_preparation: ['served', 'cancelled'],
-  served: [],
+  in_preparation: ['ready', 'cancelled'],
+  ready: ['served', 'cancelled'],
+  served: ['ready'],
   cancelled: [],
 };
+
+/** Délai pendant lequel le serveur peut annuler un « servie » (30 s affichées + marge réseau). */
+export const UNDO_SERVED_MS = 35_000;
 
 @Injectable()
 export class OrderService {
@@ -107,6 +113,16 @@ export class OrderService {
     if (!ALLOWED_TRANSITIONS[order.status].includes(requestedStatus)) {
       throw new UnprocessableEntityException(
         `Une commande « ${STATUS_LABELS[order.status]} » ne peut pas passer à « ${STATUS_LABELS[requestedStatus]} ».`,
+      );
+    }
+
+    if (
+      order.status === 'served' &&
+      requestedStatus === 'ready' &&
+      Date.now() - order.updatedAt.getTime() > UNDO_SERVED_MS
+    ) {
+      throw new UnprocessableEntityException(
+        `Trop tard pour annuler : la commande de la table ${order.tableNumber} est servie depuis plus de 30 secondes.`,
       );
     }
 

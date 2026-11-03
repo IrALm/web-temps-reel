@@ -4,7 +4,7 @@
     <div class="num">{{ t.number }}</div>
     <div class="title">
       <h2>Table {{ t.number }}</h2>
-      <p>{{ zoneLabels[t.zone] ?? t.zone }} · {{ t.capacity }} places</p>
+      <p>{{ zoneName(t.zone) }} · {{ t.capacity }} places</p>
     </div>
     <span class="status">{{ statusLabels[t.status] }}</span>
     <button type="button" class="close" (click)="closed.emit()" aria-label="Fermer le panneau">

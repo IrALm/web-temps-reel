@@ -1,9 +1,9 @@
 <div class="page">
   <aside class="brand-panel" aria-hidden="true">
-    <div class="brand">
-      <span class="mark">RC</span>
-      <span>RestoCommande</span>
-    </div>
+    <a class="brand" routerLink="/" tabindex="-1">
+      <img class="mark-img" src="/brand/kitchup-mark.svg" alt="" />
+      <span>KitchUp</span>
+    </a>
     <p class="pitch">La salle, la cuisine et le service, synchronisés en temps réel.</p>
     <ul class="roles">
       <li><b>Serveur</b>Prise de commande sur téléphone, suivi en direct.</li>
@@ -13,14 +13,19 @@
   </aside>
 
   <main class="form-side">
-    <div class="brand compact" aria-hidden="true">
-      <span class="mark">RC</span>
-      <span>RestoCommande</span>
+    <a class="back" routerLink="/">← Découvrir KitchUp</a>
+    <div class="resto">
+      @if (restaurant.logoUrl(); as logo) {
+        <img class="resto-logo" [src]="logo" alt="" />
+      } @else {
+        <img class="resto-logo" src="/brand/kitchup-mark.svg" alt="" />
+      }
+      <span class="resto-name">{{ restaurant.name() || 'KitchUp' }}</span>
     </div>
 
     <form class="login" (ngSubmit)="submit()" novalidate>
       <h1>Connexion</h1>
-      <p class="subtitle">Accédez à votre espace de service.</p>
+      <p class="subtitle">Accédez à l'espace de service de votre restaurant.</p>
 
       <label class="field">
         <span>Nom</span>
@@ -48,9 +53,11 @@
       </button>
 
       <div class="demo">
-        Comptes de démonstration : <strong>Alice Manager</strong> · <strong>Bob Waiter</strong> · <strong>Chloe Cook</strong>
+        <b>Démo</b> : brasserie généraliste sur trois niveaux.<br />
+        Comptes : <strong>Alice Manager</strong> (responsable) · <strong>Bob Waiter</strong> ou <strong>Inès Waiter</strong> (serveur) · <strong>Chloe Cook</strong> (cuisine)
         <br />Mot de passe : <code>password123</code>
       </div>
+      <app-install-prompt />
     </form>
   </main>
 </div>

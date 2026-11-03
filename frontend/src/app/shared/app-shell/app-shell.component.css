@@ -42,6 +42,23 @@
   font-size: 15px;
   flex: none;
 }
+.mark-img {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  object-fit: cover;
+  flex: none;
+  background: var(--surface);
+}
+.powered {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  padding-left: 6px;
+}
 .brand-text,
 .me-text {
   display: grid;

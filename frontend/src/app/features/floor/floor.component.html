@@ -1,24 +1,57 @@
 <app-shell title="Salle en direct" [flush]="true">
-  <span shell-actions class="sync" [attr.data-state]="state.connection()" role="status">
-    <span class="sync-dot" aria-hidden="true"></span>
-    {{ state.connection() === 'live' ? 'Synchronisé' : state.connection() === 'reconnecting' ? 'Reconnexion…' : 'Connexion…' }}
-  </span>
+  <ng-container shell-actions>
+    <div class="salle-alert" role="group" aria-labelledby="salle-alert-l">
+      <span id="salle-alert-l" class="sa-label">Annonce « prête »</span>
+      <div class="seg">
+        <button type="button" [attr.aria-pressed]="salleAlert() === 'voix'" (click)="setSalleAlert('voix')">Voix</button>
+        <button type="button" [attr.aria-pressed]="salleAlert() === 'bip'" (click)="setSalleAlert('bip')">Bip</button>
+        <button type="button" [attr.aria-pressed]="salleAlert() === 'muet'" (click)="setSalleAlert('muet')">Muet</button>
+      </div>
+    </div>
+    <span class="sync" [attr.data-state]="state.connection()" role="status">
+      <span class="sync-dot" aria-hidden="true"></span>
+      {{ state.connection() === 'live' ? 'Synchronisé' : state.connection() === 'reconnecting' ? 'Reconnexion…' : 'Connexion…' }}
+    </span>
+  </ng-container>
 
   <div class="floor-page">
+    @if (salleBanner(); as b) {
+      <div class="salle-banner" role="status">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+        <span>{{ b }}</span>
+        <button type="button" class="banner-close" (click)="salleBanner.set(null)" aria-label="Fermer l'annonce">×</button>
+      </div>
+    }
+
     <div class="floor-top">
-      <section class="stats" aria-label="État de la salle">
+      <section class="stats" aria-label="État du restaurant">
         <span class="stat"><b class="num">{{ stats().occupied }}</b> occupées</span>
         <span class="stat"><b class="num">{{ stats().free }}</b> libres</span>
         <span class="stat"><b class="num">{{ stats().reserved }}</b> réservées</span>
         <span class="stat"><b class="num">{{ stats().guests }}</b> / {{ stats().seats }} clients</span>
         <span class="stat"><b class="num">{{ stats().activeOrders }}</b> commandes en cours</span>
       </section>
+    </div>
 
-      @if (zones().length > 1) {
+    <div class="filters">
+      @if (levels().length > 1) {
+        <div class="seg levels" role="group" aria-label="Niveau affiché">
+          @for (l of levelSummaries(); track l.id) {
+            <button type="button" [attr.aria-pressed]="!exploded() && level() === l.id" (click)="selectLevel(l.id)"
+              [attr.aria-label]="l.name + ', ' + l.occupied + ' tables occupées' + (l.ready ? ', une commande prête' : '')">
+              {{ l.name }} <small class="num">{{ l.occupied }} occ.</small>
+              @if (l.ready) {
+                <span class="lv-flag" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg></span>
+              }
+            </button>
+          }
+        </div>
+      }
+      @if (zones().length > 1 && !exploded()) {
         <div class="seg zones" role="group" aria-label="Zone cadrée par la caméra">
-          <button type="button" [attr.aria-pressed]="activeZone() === null" (click)="selectZone(null)">Toute la salle</button>
+          <button type="button" [attr.aria-pressed]="activeZone() === null" (click)="selectZone(null)">Tout le niveau</button>
           @for (z of zones(); track z) {
-            <button type="button" [attr.aria-pressed]="activeZone() === z" (click)="selectZone(z)">{{ zoneLabels[z] ?? z }}</button>
+            <button type="button" [attr.aria-pressed]="activeZone() === z" (click)="selectZone(z)">{{ zoneLabel(z) }}</button>
           }
         </div>
       }
@@ -35,17 +68,42 @@
         <div class="scene-message"><span class="spinner"></span> Chargement de la salle…</div>
       }
 
+      @if (exploded()) {
+        <!-- Vue éclatée : orientation seulement ; un clic sur un niveau l'ouvre. -->
+        <div class="exploded" role="group" aria-label="Tous les niveaux">
+          <div class="stack">
+            @for (l of levelSummaries(); track l.id; let i = $index) {
+              <button type="button" class="layer" [style.--i]="i" (click)="selectLevel(l.id)"
+                [attr.aria-label]="'Ouvrir ' + l.name + ', ' + l.occupied + ' tables occupées' + (l.ready ? ', une commande prête' : '')">
+                <span class="layer-l">{{ l.name }} · {{ l.occupied }} occ.</span>
+                @for (t of l.tables; track t.number) {
+                  <i class="mini" [attr.data-status]="t.status" [class.ready]="readyTables().has(t.number)"
+                    [style.left]="miniPos(t).left" [style.top]="miniPos(t).top"></i>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      }
+
       <div class="legend" aria-hidden="true">
         <span><i class="sw free"></i>Libre</span>
         <span><i class="sw occupied"></i>Occupée</span>
         <span><i class="sw reserved"></i>Réservée</span>
+        <span><i class="sw ready"></i>Plat prêt</span>
       </div>
 
       <div class="view-tools">
-        <button type="button" class="btn sm" (click)="resetView()">
+        <button type="button" class="btn sm" (click)="exploded.set(false); resetView()">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-          Vue d'ensemble
+          Recentrer
         </button>
+        @if (levels().length > 1) {
+          <button type="button" class="btn sm" [attr.aria-pressed]="exploded()" (click)="exploded.set(!exploded())">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg>
+            Tous les niveaux
+          </button>
+        }
         <span class="hint">Glisser : tourner · Molette : zoomer · Clic droit : déplacer</span>
       </div>
 
@@ -61,10 +119,10 @@
     </div>
 
     <!-- Accès clavier, lecteur d'écran et petits écrans : chaque table est aussi un bouton. -->
-    <nav class="tlist" aria-label="Liste des tables">
+    <nav class="tlist" [attr.aria-label]="'Tables · ' + (currentLevel()?.name ?? 'salle')">
       @for (g of tableGroups(); track g.zone) {
         <div class="tgroup" [class.dim]="activeZone() !== null && activeZone() !== g.zone">
-          <span class="tgroup-l">{{ zoneLabels[g.zone] ?? g.zone }}</span>
+          <span class="tgroup-l">{{ zoneLabel(g.zone) }}</span>
           <div class="trow">
             @for (t of g.tables; track t.number) {
               <button
@@ -72,12 +130,16 @@
                 class="chip"
                 [attr.data-status]="t.status"
                 [attr.aria-pressed]="selected() === t.number"
-                [attr.aria-label]="'Table ' + t.number + ', ' + statusLabels[t.status] + ', ' + guestsLabel(t) + (hasActiveOrders(t) ? ', commande en cours' : '')"
+                [attr.aria-label]="'Table ' + t.number + ', ' + statusLabels[t.status] + ', ' + guestsLabel(t) + (readyTables().has(t.number) ? ', plat prêt au passe' : hasActiveOrders(t) ? ', commande en cours' : '')"
                 (click)="pickFromList(t)"
               >
                 <b>{{ t.number }}</b>
                 <span class="num">{{ guestsLabel(t) }}</span>
-                @if (hasActiveOrders(t)) { <span class="flag" aria-hidden="true"></span> }
+                @if (readyTables().has(t.number)) {
+                  <span class="flag ok" aria-hidden="true"></span>
+                } @else if (hasActiveOrders(t)) {
+                  <span class="flag" aria-hidden="true"></span>
+                }
               </button>
             }
           </div>

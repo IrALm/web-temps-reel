@@ -1,8 +1,12 @@
 <div class="shell">
   <nav class="side" aria-label="Navigation principale">
-    <a class="brand" routerLink="/orders" aria-label="RestoCommande, accueil">
-      <span class="mark" aria-hidden="true">RC</span>
-      <span class="brand-text">RestoCommande<small>Vue {{ roleLabel() }}</small></span>
+    <a class="brand" routerLink="/orders" [attr.aria-label]="(restaurant.name() || 'KitchUp') + ', accueil'">
+      @if (restaurant.logoUrl(); as logo) {
+        <img class="mark-img" [src]="logo" alt="" />
+      } @else {
+        <img class="mark-img" src="/brand/kitchup-mark.svg" alt="" />
+      }
+      <span class="brand-text">{{ restaurant.name() || 'KitchUp' }}<small>Vue {{ roleLabel() }}</small></span>
     </a>
 
     <a class="nav" routerLink="/orders" routerLinkActive="on" ariaCurrentWhenActive="page">
@@ -16,9 +20,18 @@
     <a class="nav" routerLink="/chat" routerLinkActive="on" ariaCurrentWhenActive="page">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span>Chat d'équipe</span>
+      @if (chat.totalUnread()) {<span class="nav-badge" role="status" [attr.aria-label]="unreadLabel()">{{ chat.totalUnread() > 99 ? '99+' : chat.totalUnread() }}</span>}
     </a>
 
+    @if (isManager()) {
+      <a class="nav" routerLink="/reglages" routerLinkActive="on" ariaCurrentWhenActive="page">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span>Réglages</span>
+      </a>
+    }
+
     <div class="side-foot">
+      <app-install-prompt />
       <div class="seg theme-seg" role="group" aria-label="Apparence">
         @for (m of themeModes; track m.value) {
           <button type="button" [attr.aria-pressed]="theme.mode() === m.value" (click)="theme.set(m.value)">{{ m.label }}</button>
@@ -31,6 +44,7 @@
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
         </button>
       </div>
+      <p class="powered"><img src="/brand/kitchup-mark.svg" alt="" width="16" height="16" /> Propulsé par KitchUp</p>
     </div>
   </nav>
 
@@ -47,6 +61,11 @@
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
           }
         </button>
+        @if (isManager()) {
+          <a class="icon-btn mobile-only" routerLink="/reglages" aria-label="Réglages du restaurant">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
+          </a>
+        }
         <button type="button" class="icon-btn mobile-only" (click)="logout()" aria-label="Se déconnecter">
           <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
         </button>
@@ -70,6 +89,7 @@
     <a routerLink="/chat" routerLinkActive="on" ariaCurrentWhenActive="page">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       Chat
+      @if (chat.totalUnread()) {<span class="nav-badge" role="status" [attr.aria-label]="unreadLabel()">{{ chat.totalUnread() > 99 ? '99+' : chat.totalUnread() }}</span>}
     </a>
   </nav>
 </div>

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js';
 import {CSS2DObject, CSS2DRenderer} from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import type {TableShape, TableStatus} from '@resto/shared';
+import type {LevelStyle, TableShape, TableStatus} from '@resto/shared';
 
 /** Ce que la scène affiche d'une table : état métier déjà calculé par le composant. */
 export type TableVisual = {
   number: number;
   capacity: number;
   zone: string;
+  /** Niveau de la table (rez-de-chaussée, étage…) : seule celle du niveau affiché est visible. */
+  level: string;
   shape: TableShape;
   x: number;
   z: number;
@@ -97,6 +99,10 @@ export class FloorScene {
   private readonly tables = new Map<number, TableEntry>();
   private readonly groundMaterial = new THREE.MeshStandardMaterial({color: BACKDROP.light.ground, roughness: 1});
   private readonly waiters: Waiter[] = [];
+  /** Décor par style de niveau (le rez-de-chaussée est construit d'emblée, les autres à la demande). */
+  private readonly decor = new Map<string, THREE.Group>();
+  private level: string | null = null;
+  private levelStyle: LevelStyle = 'ground';
   private readonly geometries = new Map<string, THREE.BufferGeometry>();
   private readonly materials = new Map<string, THREE.Material>();
   private selected: number | null = null;
@@ -153,8 +159,8 @@ export class FloorScene {
     this.controls.addEventListener('start', () => (this.cameraTween = null));
 
     this.buildLights(small);
-    this.buildRoom();
-    this.buildWaiters();
+    this.decor.set('ground', this.collect(() => this.buildRoom()));
+    this.decor.set('ground-staff', this.collect(() => this.buildWaiters()));
 
     const canvas = this.renderer.domElement;
     canvas.addEventListener('pointerdown', this.onPointerDown);
@@ -175,8 +181,26 @@ export class FloorScene {
     for (const data of tables) {
       const entry = this.tables.get(data.number) ?? this.createTable(data);
       entry.data = data;
+      entry.group.visible = this.level === null || data.level === this.level;
       this.refreshTable(entry);
     }
+  }
+
+  /**
+   * Affiche un seul niveau : ses tables et le décor de son style (cuisine et
+   * bar au rez-de-chaussée, salle intérieure, toit-terrasse). Les serveurs
+   * animés ne circulent qu'au rez-de-chaussée, où se trouve la passe.
+   */
+  setLevel(level: string, style: LevelStyle): void {
+    this.level = level;
+    this.levelStyle = style;
+    if (!this.decor.has(style)) this.decor.set(style, this.collect(() => this.buildUpperRoom(style)));
+    for (const [key, group] of this.decor) {
+      group.visible = key === style || (key === 'ground-staff' && style === 'ground');
+    }
+    for (const entry of this.tables.values()) entry.group.visible = entry.data.level === level;
+    if (this.selected !== null && this.tables.get(this.selected)?.data.level !== level) this.select(null);
+    this.resetView();
   }
 
   /** Met une table en surbrillance et y amène la caméra (`null` : désélection). */
@@ -201,7 +225,7 @@ export class FloorScene {
 
   /** Cadre serré sur une zone (salle, terrasse, bar…) ; `null` : vue d'ensemble. */
   focusZone(zone: string | null): void {
-    const inZone = [...this.tables.values()].filter((t) => t.data.zone === zone);
+    const inZone = [...this.tables.values()].filter((t) => t.data.zone === zone && t.group.visible);
     if (zone === null || inZone.length === 0) {
       this.resetView();
       return;
@@ -232,7 +256,7 @@ export class FloorScene {
    */
   sendWaiter(table: number, mode: 'deliver' | 'take-order'): void {
     const entry = this.tables.get(table);
-    if (!entry || this.options.reducedMotion) {
+    if (!entry || this.options.reducedMotion || !entry.group.visible || this.levelStyle !== 'ground') {
       return;
     }
     const waiter = this.waiters.find((w) => !w.busy) ?? this.waiters.reduce((a, b) => (a.queue.length <= b.queue.length ? a : b));
@@ -400,7 +424,7 @@ export class FloorScene {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
-    const groups = [...this.tables.values()].map((t) => t.group);
+    const groups = [...this.tables.values()].filter((t) => t.group.visible).map((t) => t.group);
     const hit = this.raycaster.intersectObjects(groups, true)[0];
     let obj: THREE.Object3D | null = hit?.object ?? null;
     while (obj && obj.userData['table'] === undefined) obj = obj.parent;
@@ -676,6 +700,74 @@ export class FloorScene {
   }
 
   // ------------------------------------------------------------ Décor
+
+  /** Regroupe dans un groupe tout ce qu'une fonction de construction ajoute à la scène. */
+  private collect(build: () => void): THREE.Group {
+    const before = new Set(this.scene.children);
+    build();
+    const group = new THREE.Group();
+    for (const child of [...this.scene.children]) {
+      if (!before.has(child)) group.add(child);
+    }
+    this.scene.add(group);
+    return group;
+  }
+
+  /** Décor d'un étage : salle intérieure (parquet, murs, fenêtres) ou toit-terrasse (dallage, garde-corps). */
+  private buildUpperRoom(style: LevelStyle): void {
+    const width = ROOM.maxX - ROOM.minX;
+    const depth = ROOM.maxZ - ROOM.minZ;
+    const rooftop = style === 'rooftop';
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, depth),
+      new THREE.MeshStandardMaterial({map: rooftop ? tileTexture(11, 8) : parquetTexture(6, 4.5), roughness: rooftop ? 0.9 : 0.75}),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+    const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = true;
+      this.scene.add(m);
+    };
+    if (rooftop) {
+      // Garde-corps vitré et jardinières.
+      const glass = new THREE.MeshStandardMaterial({color: 0xbfd4e6, transparent: true, opacity: 0.35, roughness: 0.1});
+      const rail = new THREE.MeshStandardMaterial({color: 0x3b4250, metalness: 0.6, roughness: 0.4});
+      addBox(width, 1.0, 0.06, 0, 0.5, ROOM.minZ, glass);
+      addBox(width, 1.0, 0.06, 0, 0.5, ROOM.maxZ, glass);
+      addBox(0.06, 1.0, depth, ROOM.minX, 0.5, 0, glass);
+      addBox(0.06, 1.0, depth, ROOM.maxX, 0.5, 0, glass);
+      addBox(width, 0.06, 0.1, 0, 1.03, ROOM.minZ, rail);
+      addBox(width, 0.06, 0.1, 0, 1.03, ROOM.maxZ, rail);
+      const planter = new THREE.MeshStandardMaterial({color: 0x8b6b4f, roughness: 0.9});
+      const leaves = new THREE.MeshStandardMaterial({color: 0x4f7d4a, roughness: 0.9});
+      for (const x of [-9.5, -3, 3.5, 9.5]) {
+        addBox(1.8, 0.5, 0.6, x, 0.25, ROOM.minZ + 0.5, planter);
+        addBox(1.6, 0.5, 0.45, x, 0.7, ROOM.minZ + 0.5, leaves);
+      }
+    } else {
+      const wall = new THREE.MeshStandardMaterial({color: 0xe9e4dc, roughness: 0.95});
+      const wainscot = new THREE.MeshStandardMaterial({color: 0x5f6b7a, roughness: 0.7});
+      const windowMat = new THREE.MeshStandardMaterial({color: 0xa8c4dc, emissive: 0x5d7fa0, emissiveIntensity: 0.25, roughness: 0.2});
+      addBox(width, 3, 0.2, 0, 1.5, ROOM.minZ - 0.1, wall);
+      addBox(0.2, 3, depth, ROOM.minX - 0.1, 1.5, 0, wall);
+      addBox(width, 0.9, 0.06, 0, 0.45, ROOM.minZ + 0.03, wainscot);
+      for (const x of [-7, -1, 5]) addBox(3.2, 1.6, 0.05, x, 1.8, ROOM.minZ + 0.02, windowMat);
+      // Séparation basse du salon privé.
+      addBox(0.15, 1.1, 9, 4, 0.55, 0.3, wainscot);
+    }
+    // Escalier vers le rez-de-chaussée, au même endroit à chaque niveau.
+    const stairs = new THREE.MeshStandardMaterial({color: 0x6b5a4a, roughness: 0.7});
+    for (let i = 0; i < 6; i++) addBox(2.2, 0.12 + i * 0.12, 0.45, 9.4, (0.12 + i * 0.12) / 2, 5.2 + i * 0.45, stairs);
+    const el = document.createElement('div');
+    el.className = 'zone-label';
+    el.textContent = 'Escalier';
+    const label = new CSS2DObject(el);
+    label.position.set(9.4, 1.4, 6.3);
+    this.scene.add(label);
+  }
 
   private buildLights(small: boolean): void {
     this.scene.add(new THREE.HemisphereLight(0xfff4e6, 0x8a7a6a, 1.15));

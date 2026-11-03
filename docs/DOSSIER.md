@@ -1,10 +1,12 @@
-# RestoCommande — Dossier technique
+# KitchUp (ex-RestoCommande) — Dossier technique
 
 **Présenté par : Moise AGANZE LWABOSHI**
 
 ---
 
-RestoCommande est un tableau de commandes partagé en temps réel entre le serveur, la cuisine et le responsable d'un restaurant, avec un chat d'équipe. Les mises à jour des commandes peuvent être reçues par 5 mécanismes différents (Polling, Long polling, SSE, WebSocket natif, Socket.IO), sélectionnables en direct depuis l'interface.
+**KitchUp** (« la cuisine connectée », anciennement RestoCommande) relie en temps réel le téléphone du serveur, l'écran de la cuisine et le plan de salle 3D d'un restaurant, avec une messagerie d'équipe. Les mises à jour des commandes peuvent être reçues par 5 mécanismes différents (Polling, Long polling, SSE, WebSocket natif, Socket.IO), sélectionnables en direct depuis l'interface.
+
+**Version 2 (novembre 2026)** : nouvelle identité visuelle et design system accessible (clair / sombre), écran cuisine en 4 colonnes par poste, étape « Prête au passe » avec alertes au serveur, salle 3D sur plusieurs niveaux, restaurant configurable (nom, logo, postes, délais), messagerie façon WhatsApp avec messages non lus, page d'accueil publique et application installable (PWA) sur ordinateur, Android et iPhone. Voir [§13](#13-interface-et-design-system) à [§16](#16-axes-damélioration-et-dévolution).
 
 ## Sommaire
 
@@ -20,6 +22,10 @@ RestoCommande est un tableau de commandes partagé en temps réel entre le serve
 10. [Sécurité](#10-sécurité)
 11. [Déploiement Docker](#11-déploiement-docker)
 12. [Jumeau numérique de la salle (3D)](#12-jumeau-numérique-de-la-salle-3d)
+13. [Interface et design system](#13-interface-et-design-system)
+14. [Restaurant configurable](#14-restaurant-configurable)
+15. [Page d'accueil, identité de marque et PWA](#15-page-daccueil-identité-de-marque-et-pwa)
+16. [Axes d'amélioration et d'évolution](#16-axes-damélioration-et-dévolution)
 
 ---
 
@@ -45,8 +51,19 @@ Le besoin est aussi **pédagogique** : comparer concrètement, dans une même ap
 - Choisir en direct le mécanisme qui reçoit les mises à jour : Polling, Long polling, SSE, WebSocket natif ou Socket.IO.
 - Observer en direct les requêtes et les événements de chaque mécanisme dans un panneau de performance.
 - Visualiser la salle en 3D et gérer l'occupation des tables (installer, ajuster, réserver, libérer), synchronisé entre tous les utilisateurs.
+- *(v2)* Prévenir le serveur quand un plat est prêt au passe, et lui laisser confirmer le service depuis son téléphone.
+- *(v2)* Organiser la cuisine par poste (chaud, froid, pâtisserie, bar), avec des seuils de retard propres à chaque poste.
+- *(v2)* Gérer un restaurant sur plusieurs niveaux et zones, et le configurer à son image (nom, logo, postes, délais).
+- *(v2)* Suivre les messages non lus de chaque conversation.
+- *(v2)* Installer l'application sur ordinateur, Android et iPhone.
 
-### 1.3 Exigences non fonctionnelles
+### 1.3 Exigences de la version 2 (interface)
+
+- **Accessibilité** visée WCAG 2.1 AA : contrastes vérifiés (texte ≥ 4,5:1, éléments d'interface ≥ 3:1), cibles tactiles ≥ 44 px, navigation au clavier, focus visible, `aria-live` pour les changements, respect de `prefers-reduced-motion`.
+- **Ton professionnel** : palette sobre (ardoise et bleu), couleurs réservées aux états, aucune couleur « enfantine ».
+- **Tous les écrans** : téléphone (vraie allure d'application mobile, barre d'onglets), tablette, ordinateur, écran mural de cuisine et plein écran de salle.
+
+### 1.4 Exigences non fonctionnelles
 
 - Le serveur fait **autorité** sur les données : un client ne modifie jamais directement l'état partagé. Il demande une transition, que le serveur valide.
 - L'identité d'un utilisateur ne vient jamais du contenu d'un message envoyé par le client : le serveur la résout toujours lui-même.
@@ -58,9 +75,9 @@ Le besoin est aussi **pédagogique** : comparer concrètement, dans une même ap
 
 | Rôle | Compte de démo | Écran ([orders-board.component.html](../frontend/src/app/features/orders/orders-board.component.html)) |
 |---|---|---|
-| `waiter` | Bob Waiter | Formulaire de commande (n° de table, quantités par plat, contraintes du type « sans oignon »), avec le **total en direct** et le bouton d'envoi collés en bas de l'écran ; liste de ses commandes **en cours** (à valider, en préparation), avec leur prix |
-| `cook` | Chloe Cook | Grilles « À préparer » et « En préparation », **la plus ancienne en premier** (c'est elle qu'on prépare d'abord), avec l'heure et un compteur par colonne ; les 12 dernières commandes servies |
-| `manager` | Alice Manager | Grille de cartes par table sur toute la largeur, compteurs (en cours / servies / annulées) ; sur chaque commande active : faire avancer le statut, et **annuler en deux clics** (le premier demande confirmation, abandonnée au bout de 4 s) |
+| `waiter` | Bob Waiter, Inès Waiter | Écran mobile : carte avec photos et bouton **« Précision »** dédié (sans oignon, bien cuit…), total en direct ; suivi en trois sections **« À servir »** (prêtes au passe), **« En cuisine »** et **« Servies à l'instant »**. Bouton **« Marquer servie »** avec **annulation pendant 30 s**. Alerte « plat prêt » au choix **bip** (défaut), **voix** ou muet, avec **vibration** sur Android |
+| `cook` | Chloe Cook | Écran mural sombre en **4 colonnes** : À préparer · En préparation · **Prête au passe** · Servies. Filtre **par poste** (chaud, froid, pâtisserie, bar) : un ticket multi-poste n'affiche que les lignes du poste, avec « + n lignes sur un autre poste ». Chronos avec **seuils de retard par poste**, la plus ancienne en premier, **annonce vocale** des nouvelles commandes |
+| `manager` | Alice Manager | Vue d'ensemble de toutes les commandes, toutes les actions (préparer, prête, servie, **annuler en deux clics**), et la page **Réglages** ([§14](#14-restaurant-configurable)) |
 
 Le mot de passe des comptes est `password123`. Les comptes et le menu sont créés par [seed.js](../backend/prisma/seed.js).
 
@@ -74,7 +91,7 @@ Fonctionnalités communes à tous les rôles :
 - le **mode choisi est mémorisé** dans le navigateur et retrouvé au rechargement ;
 - l'heure des commandes est affichée seule pour le jour même, avec la date sinon.
 
-Les routes `/orders` et `/chat` sont protégées par [auth.guard.ts](../frontend/src/app/core/guards/auth.guard.ts) : sans session valide (vérifiée auprès du serveur), l'utilisateur est redirigé vers `/login`. Toute l'API exige une session, voir [§10](#10-sécurité).
+Routes : `/` page d'accueil publique ([§15](#15-page-daccueil-identité-de-marque-et-pwa)), `/login`, puis `/orders`, `/salle`, `/chat` et `/reglages` (responsable). Les routes de l'application sont protégées par [auth.guard.ts](../frontend/src/app/core/guards/auth.guard.ts) : sans session valide (vérifiée auprès du serveur), l'utilisateur est redirigé vers `/login`. Toute l'API exige une session, voir [§10](#10-sécurité).
 
 ## 3. Architecture
 
@@ -137,16 +154,23 @@ Défini dans [schema.prisma](../backend/prisma/schema.prisma) :
 | Modèle | Champs principaux |
 |---|---|
 | `User` | `name`, `password` (hash bcrypt), `role` (`manager` / `waiter` / `cook`) |
-| `MenuItem` | `name`, `price`, `category`, `imageUrl` |
-| `Order` | `tableNumber`, `waiterId`, `status`, `createdAt`, `updatedAt` |
+| `MenuItem` | `name`, `price`, `category`, `imageUrl`, `stationId` *(v2, poste de cuisine)* |
+| `Order` | `tableNumber`, `waiterId`, `status` (`pending` / `in_preparation` / `ready` *(v2)* / `served` / `cancelled`), `createdAt`, `updatedAt` |
 | `OrderItem` | `orderId`, `menuItemId`, `quantity`, `constraints[]` |
-| `ChatMessage` | `channelId`, `authorId`, `content` |
+| `ChatMessage` | `channelId`, `authorId`, `content` (index `channelId, createdAt`) |
+| `ChatRead` *(v2)* | `userId`, `channelId`, `lastReadAt` — dernière lecture d'un canal, pour les non-lus ([§7](#7-chat)) |
+| `RestaurantSettings` *(v2)* | ligne unique `id = 1` : `name`, `logoUrl`, `salleAnnounceDelaySec` |
+| `KitchenStation` *(v2)* | `id` (`chaud`, `froid`…), `name`, `position`, `warnMinutes`, `lateMinutes` |
+| `FloorLevel` *(v2)* | `id`, `name`, `position`, `style` (`ground` / `indoor` / `rooftop`) |
+| `FloorZone` *(v2)* | `key` (= `RestaurantTable.zone`), `name`, `levelId` |
 | `Event` | `id` (autoincrement), `type`, `payload` (JSON), `createdAt` |
 | `Session` | `userId`, `createdAt`, `revokedAt` — une connexion (voir [§10.1](#101-authentification--token-daccès--refresh-token)) |
 | `RefreshToken` | `sessionId`, `tokenHash` (SHA-256), `expiresAt`, `usedAt` |
 | `RestaurantTable` | `number` (clé), `capacity`, `zone`, `x`, `z`, `rotation`, `shape`, `status` (`free` / `occupied` / `reserved`), `guests`, `groupName`, `occupiedSince`, `reservationName`, `reservationTime`, `reservationGuests` — voir [§12](#12-jumeau-numérique-de-la-salle-3d) |
 
-Les photos du menu sont des fichiers locaux servis depuis [frontend/public/menu/](../frontend/public/menu), sauf celle de la Salade César, qui est une URL externe.
+Les photos du menu sont des fichiers locaux servis depuis [frontend/public/menu/](../frontend/public/menu), sauf celle de la Salade César, qui est une URL externe. Les plats ajoutés en v2 n'ont pas encore de photo.
+
+Les migrations v2 sont [20261103210000_service_flow_floors_settings](../backend/prisma/migrations/20261103210000_service_flow_floors_settings/migration.sql) et [20261103230000_chat_reads](../backend/prisma/migrations/20261103230000_chat_reads/migration.sql).
 
 ## 5. Cycle de vie d'une commande
 
@@ -155,8 +179,11 @@ stateDiagram-v2
     [*] --> pending
     pending --> in_preparation : cook ou manager
     pending --> cancelled : manager
-    in_preparation --> served : cook ou manager
+    in_preparation --> ready : cook ou manager
     in_preparation --> cancelled : manager
+    ready --> served : waiter ou manager
+    ready --> cancelled : manager
+    served --> ready : waiter, annulation sous 30 s
     served --> [*]
     cancelled --> [*]
 ```
@@ -166,11 +193,14 @@ stateDiagram-v2
 ```ts
 const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   pending: ['in_preparation', 'cancelled'],
-  in_preparation: ['served', 'cancelled'],
-  served: [],
+  in_preparation: ['ready', 'cancelled'],
+  ready: ['served', 'cancelled'],
+  served: ['ready'], // annulation du « servie »
   cancelled: [],
 };
 ```
+
+*(v2)* **« Prête au passe »** (`ready`) : la cuisine signale que le plat attend d'être servi ; le téléphone du serveur bipe (ou parle) et vibre. Le serveur confirme **« Servie »** depuis la table. Il peut **annuler** pendant 30 s à l'écran : le serveur accepte le retour `served → ready` jusqu'à 35 s (`UNDO_SERVED_MS`, marge réseau comprise), au-delà « Trop tard pour annuler ».
 
 1. Commande introuvable → `404 Not Found`.
 2. Statut réel ≠ `expectedStatus` (un autre client a modifié la commande entre-temps) → `409 Conflict`.
@@ -373,15 +403,23 @@ Le gateway accepte aussi des commandes `order:create` et `order:status:update`, 
 
 ## 7. Chat
 
-Côté interface ([chat.component.ts](../frontend/src/app/features/chat/chat.component.ts), [chat-socket.service.ts](../frontend/src/app/core/services/chat-socket.service.ts)) :
-- le chat passe **toujours par Socket.IO**, indépendamment du sélecteur de mode ;
-- les canaux sont `restaurant-general` (« Général ») et un canal `order-<id>` pour chaque commande non annulée. La page charge elle-même les commandes (`GET /api/orders`) et recharge cette liste à chaque `order:created` / `order:status-updated` reçu par la socket du chat : les canaux sont donc à jour même en ouvrant `/chat` directement ou en rechargeant la page ;
-- à l'ouverture d'un canal : historique chargé via `GET /api/chat/:channelId/messages`, puis `chat:channel:join` ;
-- l'envoi se fait par `chat:message:create`, avec **accusé de réception** : le brouillon n'est vidé qu'une fois le message accepté. En cas de refus, un message d'erreur s'affiche au-dessus du champ et le texte est conservé. Le champ est limité à 1000 caractères, avec un compteur dans les 100 derniers ;
-- seuls les messages du canal actif sont affichés ;
-- les noms des auteurs viennent de `GET /api/users`.
+*(v2)* La messagerie a l'allure de **WhatsApp** ([chat.component.ts](../frontend/src/app/features/chat/chat.component.ts), [chat-socket.service.ts](../frontend/src/app/core/services/chat-socket.service.ts)).
 
-Côté serveur, [chat.service.ts](../backend/src/chat/chat.service.ts) n'accepte que les canaux existants (`channelExists()` : le canal général ou `order-<id>` d'une commande existante), enregistre le message puis publie `chat_message_created`. `RealtimeGateway` le diffuse à la salle `channel:<channelId>`.
+**Liste des conversations**
+- « **Général** » (avatar : logo du restaurant), toujours en haut, puis une conversation par commande non annulée.
+- Avatar d'une commande : pastille ronde avec le **numéro de table en gras**, liseré de la couleur de l'état. Titre « **Table n° 12** », sous-titre « **Commande #A47C** » (4 derniers caractères de l'identifiant), aperçu du dernier message (« Bob : … ») et heure (« 14:32 », « Hier », « 12/10 »).
+- Tri : un serveur voit d'abord « **Mes commandes** », puis « Autres commandes » ; la cuisine et le responsable voient « Commandes en cours ». Dans chaque section, la dernière activité en premier. Les commandes servies sont rangées dans « **Terminées** » (repliée), les annulées disparaissent.
+- Sur mobile, la liste et la conversation s'affichent chacune en plein écran (bouton retour).
+
+**Conversation** : bulles (les miennes à droite), nom de l'auteur en tête de série, heure dans la bulle, séparateurs de jour, champ arrondi. L'envoi passe par `chat:message:create` avec **accusé de réception** : le brouillon n'est vidé qu'une fois le message accepté ; limite de 1000 caractères avec compteur.
+
+**Messages non lus**
+- Stockés **côté serveur** (`ChatRead.lastReadAt` par utilisateur et par canal) : les compteurs sont les mêmes sur le téléphone et l'ordinateur d'une personne.
+- `GET /api/chat/summary` renvoie, par canal, le dernier message et le nombre de messages **écrits par d'autres** après la dernière lecture. `POST /api/chat/:channelId/read` marque le canal lu (appel regroupé, 400 ms).
+- Affichés sur chaque conversation, sur « Terminées », sur l'**onglet Chat** du menu (depuis tous les écrans) et dans le **titre de l'onglet du navigateur** (« (3) Chat · KitchUp »).
+- Le service du chat reste connecté tant que la session est ouverte. Chaque `chat:message:created` met à jour l'aperçu et le compteur ; un message reçu dans la conversation ouverte et visible est marqué lu aussitôt. À chaque reconnexion, le résumé est rechargé.
+
+Côté serveur, [chat.service.ts](../backend/src/chat/chat.service.ts) n'accepte que les canaux existants (`channelExists()` : le canal général ou `order-<id>` d'une commande existante), enregistre le message puis publie `chat_message_created`. `RealtimeGateway` le diffuse désormais à **toute l'équipe** (salle `restaurant:main`), pour que les compteurs bougent en direct. Ça n'ouvre aucun accès nouveau : tout utilisateur connecté pouvait déjà rejoindre n'importe quel canal existant.
 
 Le backend expose aussi un chat en WebSocket natif, `/ws/chat` ([chat-ws.gateway.ts](../backend/src/chat/chat-ws.gateway.ts)) : l'auteur est l'utilisateur de la session vérifiée à l'upgrade, le serveur renvoie un accusé de réception et diffuse chaque nouveau message à tous les clients connectés. Aucun écran de l'interface ne l'utilise.
 
@@ -391,7 +429,7 @@ Le backend expose aussi un chat en WebSocket natif, `/ws/chat` ([chat-ws.gateway
 
 | Salle | Qui |
 |---|---|
-| `restaurant:main` | Tout le monde — reçoit les événements de commande |
+| `restaurant:main` | Tout le monde — reçoit les événements de commande, de table et *(v2)* tous les messages du chat |
 | `channel:restaurant-general` | Tout le monde |
 | `restaurant:main:kitchen` | `cook`, `manager` |
 | `restaurant:main:service` | `waiter`, `manager` |
@@ -404,8 +442,13 @@ Les droits sont définis une seule fois dans [order-authorization.service.ts](..
 | Action | `waiter` | `cook` | `manager` |
 |---|:---:|:---:|:---:|
 | Créer une commande | ✅ | ❌ | ✅ |
-| `→ in_preparation`, `→ served` | ❌ | ✅ | ✅ |
+| `→ in_preparation`, `→ ready` | ❌ | ✅ | ✅ |
+| `ready → served` | ✅ | ❌ | ✅ |
+| `served → ready` (annulation sous 30 s) | ✅ | ❌ | ✅ |
 | `→ cancelled` | ❌ | ❌ | ✅ |
+| Modifier les réglages du restaurant, téléverser le logo | ❌ | ❌ | ✅ |
+
+Le contrôle `canUpdateStatus(role, requestedStatus, expectedStatus)` tient compte du statut de départ : `→ ready` vient de la cuisine, sauf depuis `served`, où c'est l'annulation du serveur.
 
 Un refus renvoie `403 Forbidden` en REST et `{accepted: false, errorCode: 'forbidden'}` en Socket.IO.
 
@@ -419,7 +462,7 @@ Les schémas Zod sont dans [shared/src/events](../shared/src/events).
 |---|---|---|
 | `order:created` | `orderCreatedEventSchema` | Long polling, SSE, `/ws/orders`, Socket.IO |
 | `order:status-updated` | `orderStatusUpdatedEventSchema` | Long polling, SSE, `/ws/orders`, Socket.IO |
-| `chat:message:created` | `chatMessageCreatedEventSchema` | Socket.IO, `/ws/chat` |
+| `chat:message:created` | `chatMessageCreatedEventSchema` | Socket.IO (salle `restaurant:main`), `/ws/chat` |
 | `table:updated` | `tableUpdatedEventSchema` (état complet de la table + `action`) | Socket.IO |
 
 **Commandes Socket.IO reçues par le serveur** (avec un accusé `{accepted, errorCode?}`)
@@ -447,6 +490,11 @@ Les schémas Zod sont dans [shared/src/events](../shared/src/events).
 | `POST` | `/api/orders` | Session, rôle `waiter` ou `manager` |
 | `PATCH` | `/api/orders/:id/status` | Session, selon la transition (§8) |
 | `GET` | `/api/chat/:channelId/messages` | Session, canal existant (sinon `404`) |
+| `GET` | `/api/chat/summary` | Session — dernier message et non-lus par canal *(v2)* |
+| `POST` | `/api/chat/:channelId/read` | Session, canal existant — marque le canal lu *(v2)* |
+| `GET` | `/api/restaurant` | **Public** — nom, logo, délai d'annonce, niveaux et zones, postes *(v2)* |
+| `PATCH` | `/api/restaurant` | `manager` — nom, logo, délai, seuils des postes *(v2)* |
+| `POST` | `/api/restaurant/logo` | `manager` — fichier `logo` PNG, JPEG ou WebP, 2 Mo maximum *(v2)* |
 | `GET` | `/api/tables` | Session |
 | `POST` | `/api/tables/:number/seat` | `waiter` ou `manager` — installer / accueillir une réservation |
 | `PATCH` | `/api/tables/:number/guests` | `waiter` ou `manager` — ajuster le nombre de personnes |
@@ -607,6 +655,7 @@ Un plat inexistant dans une commande renvoie `400 Bad Request` (au lieu d'une er
 - **Pas de HTTPS** dans la configuration Docker fournie : le cookie ne reçoit l'attribut `Secure` que derrière un proxy HTTPS. À ajouter (certificat TLS) pour un déploiement réel.
 - **Mots de passe de démonstration** faibles et identiques (`password123`), à remplacer hors démonstration.
 - Tout utilisateur connecté peut lire et écrire dans tous les canaux de chat existants, quel que soit son rôle.
+- *(v2)* **Logo téléversé** : le type est vérifié par les premiers octets du fichier (PNG, JPEG, WebP ; SVG refusé), 2 Mo maximum, nom de fichier généré par le serveur, ancien logo supprimé. Les images ne sont pas ré-encodées (les métadonnées EXIF sont conservées).
 
 ## 11. Déploiement Docker
 
@@ -624,8 +673,12 @@ flowchart LR
 - [docker-compose.override.yml](../docker-compose.override.yml) : chargé automatiquement en local, il ouvre en plus `5433` (Postgres), `3000` (backend) et `4200` (frontend), uniquement sur `127.0.0.1`.
 - [.env.example](../.env.example) : variables optionnelles (`POSTGRES_*`, `JWT_SECRET`) à copier dans un `.env` non commité.
 - [proxy/nginx.conf](../proxy/nginx.conf) : `/api/orders/stream` est servi sans buffering, avec un `proxy_read_timeout` de 24 h. `/ws/` et `/socket.io/` transmettent les en-têtes `Upgrade`. Tout le reste va au frontend. Le proxy ajoute aussi les en-têtes de sécurité ([§10.5](#105-réseau-et-en-têtes-http)).
-- [frontend/Dockerfile](../frontend/Dockerfile) : build Angular, puis copie des fichiers dans nginx (`index.csr.html` renommé en `index.html`). [frontend/nginx.conf](../frontend/nginx.conf) renvoie toute route inconnue vers `index.html`.
-- [backend/Dockerfile](../backend/Dockerfile) : au démarrage, exécute `prisma migrate deploy`, puis `seed.js` (idempotent, via `upsert`), puis `node dist/main`.
+- *(v2)* **Un seul [Dockerfile](../Dockerfile)** à la racine, avec deux cibles (`backend`, `frontend`) utilisées par `docker-compose.yml`. Les étapes communes (`npm ci` du monorepo, compilation de `@resto/shared`) ne sont faites **qu'une fois**, puis le backend et le frontend se construisent **en parallèle**. Images **Alpine** (Node 22 et nginx), les plus légères ; le cache npm est conservé entre deux builds (`RUN --mount=type=cache`).
+- L'image backend finale ne garde que le nécessaire à l'exécution (outils du frontend, de test et de compilation retirés) ; au démarrage, elle exécute `prisma migrate deploy`, puis `seed.js` (idempotent, via `upsert`), puis `node dist/main`. Le backend attend que Postgres soit prêt (`healthcheck` + `condition: service_healthy`).
+- L'image frontend est un nginx alpine qui ne contient que le build Angular. Le build est **sans SSR** (l'application est rendue côté navigateur) : un seul bundle à produire, `index.html` servi directement. [frontend/nginx.conf](../frontend/nginx.conf) renvoie toute route inconnue vers `index.html`.
+- [.dockerignore](../.dockerignore) exclut `node_modules`, les builds locaux, la documentation, les tests et les sources de design : le contexte envoyé à Docker reste léger.
+- *(v2)* **Volume `uploads`** : le backend y écrit les logos téléversés (`UPLOADS_DIR=/app/uploads`), le frontend nginx le sert en lecture seule sous `/uploads/`. Pas de stockage objet. Le proxy accepte des requêtes jusqu'à 3 Mo (`client_max_body_size`).
+- *(v2)* **PWA** : [frontend/nginx.conf](../frontend/nginx.conf) sert `ngsw-worker.js`, `ngsw.json`, `manifest.webmanifest` et `index.html` sans cache, pour que les mises à jour arrivent au rechargement.
 - Le frontend utilise des chemins relatifs (`/api`) et construit les URL WebSocket à partir de `window.location` ([config.ts](../frontend/src/app/core/config.ts)).
 
 ## 12. Jumeau numérique de la salle (3D)
@@ -635,7 +688,9 @@ La page **`/salle`** (lien « Salle 3D » du tableau de commandes) montre la sal
 ### 12.1 Ce que montre la scène
 
 - **Le plan de salle** : la salle, la terrasse (séparée par des jardinières), le bar et ses tabourets, la cuisine avec sa passe et ses lampes chauffantes, l'entrée. Les tables sont rondes, carrées ou rectangulaires, avec des chaises selon leur capacité.
-- **L'état de chaque table** : un anneau au sol et une étiquette de couleur (vert libre, orange occupée, bleu réservée). L'étiquette indique les convives sur la capacité (`3/4`), l'heure de réservation (`Résa 21:30`) et le nombre de commandes en cours (`1 cmd`).
+- *(v2)* **Plusieurs niveaux** : rez-de-chaussée (salle, bar, terrasse), étage (salle de l'étage, salon) et toit-terrasse dans la démo. Un sélecteur affiche **un niveau à la fois**, avec le nombre de tables et un repère quand un plat y attend ; le bouton « **Tous les niveaux** » ouvre une **vue éclatée** en lecture seule. Choisir une **zone** recadre la caméra au plus près.
+- *(v2)* **Annonce en salle** : un plat « Prêt au passe » depuis plus d'une minute (réglable : tout de suite, 30 s, 1, 2 ou 5 min) est annoncé à voix haute et signalé par un bandeau.
+- **L'état de chaque table** : un anneau au sol et une étiquette de couleur (gris libre, bleu occupée, ambre réservée — palette v2). L'étiquette indique les convives sur la capacité (`3/4`), l'heure de réservation (`Résa 21:30`) et le nombre de commandes en cours (`1 cmd`).
 - **Les clients** : un avatar assis par personne installée. Les avatars apparaissent et disparaissent en douceur quand des personnes arrivent ou partent.
 - **Les serveurs** : deux avatars attendent à la passe. Une nouvelle commande en envoie un **prendre la commande à la table** ; une commande servie en envoie un **l'apporter avec un plateau**. Il passe par les allées et ne traverse pas les tables.
 - **Le tableau de bord** : nombre de tables, tables occupées, libres et réservées, clients présents sur le nombre de places, commandes en cours.
@@ -710,7 +765,7 @@ sequenceDiagram
 | Fichier | Rôle |
 |---|---|
 | [schema.prisma](../backend/prisma/schema.prisma) — `RestaurantTable` | Table : capacité, zone, position, forme, état, convives, groupe, réservation |
-| [seed.js](../backend/prisma/seed.js) | Plan de salle (11 tables). Les positions viennent du seed, l'état n'est jamais écrasé par un nouveau seed |
+| [seed.js](../backend/prisma/seed.js) | Démo « Brasserie du Marché » : 3 niveaux, 6 zones, 28 tables, 4 postes, 18 plats, 4 comptes et quelques commandes en cours. Les positions viennent du seed, l'état n'est jamais écrasé par un nouveau seed |
 | [table.service.ts](../backend/src/tables/table.service.ts) | Règles métier et publication de `table_updated` |
 | [tables.controller.ts](../backend/src/tables/tables.controller.ts) | Endpoints `/api/tables` et droits par rôle |
 | [table.schema.ts](../shared/src/table/table.schema.ts) | Schémas Zod partagés (état, événement, actions) |
@@ -731,7 +786,106 @@ sequenceDiagram
 
 ### 12.7 Limites
 
-- Le plan de salle est défini dans le seed : il n'existe pas d'éditeur pour déplacer ou ajouter des tables.
+- Le plan de salle (niveaux, zones, tables) est défini dans le seed : il n'existe pas encore d'éditeur ([§16](#16-axes-damélioration-et-dévolution)).
+- Le décor 3D des étages est générique (styles `ground`, `indoor`, `rooftop`) : il ne reproduit pas l'architecture réelle d'un restaurant.
 - Une commande peut être passée pour une table libre : la règle existante des commandes n'a pas été modifiée. Elle apparaît dans le panneau de cette table.
 - Les déplacements des serveurs sont une **animation locale** déclenchée par les événements de commande. Ils ne reflètent pas la position réelle du personnel et ne sont pas synchronisés image par image entre les écrans.
 - Il n'y a ni nom ni coordonnées des clients : l'application ne connaît que le nombre de personnes, le nom du groupe et celui de la réservation.
+
+## 13. Interface et design system
+
+*(v2)* L'interface a été entièrement redessinée (direction « **Ardoise** ») pour passer d'un prototype à une application professionnelle.
+
+### 13.1 Tokens et thèmes
+
+- Tout le style repose sur des **variables CSS** dans [styles.css](../frontend/src/styles.css), en `oklch` : fond, surfaces, texte, lignes, accent, et une couleur par état (à préparer, en préparation, prête, annulée).
+- **Mode clair, mode sombre ou système**, au choix dans le menu ([theme.service.ts](../frontend/src/app/core/services/theme.service.ts)). Le choix est mémorisé (`localStorage`) et appliqué avant l'affichage par [theme-init.js](../frontend/public/theme-init.js), un fichier externe car la CSP interdit les scripts inline.
+- L'**écran cuisine reste toujours sombre** (tokens `--k-*`) : lisible à distance, il n'éblouit pas en cuisine.
+- Composants communs : boutons, boutons-icônes, sélecteurs segmentés, pastilles, cartes, champs, compteurs, bandeaux, états vides, fenêtre du bas (*bottom sheet*) sur mobile.
+- Polices IBM Plex Sans, Sans Condensed (titres, numéros de table) et Mono (heures, références).
+
+### 13.2 Mise en page
+
+- [app-shell.component.ts](../frontend/src/app/shared/app-shell/app-shell.component.ts) : **barre latérale** sur grand écran (logo et nom du restaurant, navigation, thème, installation, « Propulsé par KitchUp ») et **barre d'onglets en bas** sur téléphone, comme une application native. Respect des zones sûres (`safe-area-inset`).
+- Chaque page place ses propres actions dans l'en-tête (attribut `shell-actions`).
+- Dates et heures en français (`LOCALE_ID 'fr'`).
+
+### 13.3 Accessibilité
+
+- Contrastes calculés pour les deux thèmes : texte ≥ 4,5:1, bordures et éléments d'interface ≥ 3:1.
+- Cibles tactiles d'au moins 44 px, focus visible, ordre de tabulation logique, fenêtres avec `role="dialog"`, `aria-modal` et fermeture par Échap.
+- Changements annoncés aux lecteurs d'écran (`aria-live`, `role="status"` / `role="alert"`), statut jamais transmis par la seule couleur (texte et icône).
+- `prefers-reduced-motion` : pas d'animation de caméra ni de mascotte.
+
+## 14. Restaurant configurable
+
+*(v2)* Première étape vers un logiciel pour **tout type de restaurant**. Pour l'instant, une installation = **un restaurant** ([§16](#16-axes-damélioration-et-dévolution) pour le multi-restaurant).
+
+- **Service** : [restaurant.service.ts](../backend/src/restaurant/restaurant.service.ts) et [restaurant.controller.ts](../backend/src/restaurant/restaurant.controller.ts). `GET /api/restaurant` est public (la page de connexion affiche le nom et le logo) ; les modifications sont réservées au responsable.
+- **Schémas partagés** : [restaurant.schema.ts](../shared/src/restaurant/restaurant.schema.ts) (`restaurantConfigSchema`, `updateRestaurantSchema` : seuil de retard > seuil d'alerte, délai d'annonce entre 0 et 600 s, logo limité à `/logos/…` ou `/uploads/…`).
+- **Page Réglages** (`/reglages`, [settings.component.ts](../frontend/src/app/features/settings/settings.component.ts)) :
+  - nom du restaurant ;
+  - **logo** : 8 logos proposés en PNG ([public/logos/](../frontend/public/logos) : cloche, toque, couverts, feuille, flamme, tasse, vague, pizza), ou **téléversement** de son propre logo, enregistré dans le dossier `uploads` du frontend (aucun stockage objet) ;
+  - **seuils par poste** : minutes avant l'alerte (ambre) et le retard (rouge), 8 / 15 min par défaut. Un ticket sur plusieurs postes suit le seuil du poste le plus rapide ;
+  - **délai d'annonce en salle** d'un plat prêt.
+- **Niveaux, zones, postes** : en base (`FloorLevel`, `FloorZone`, `KitchenStation`), créés par le seed ; chaque plat est rattaché à un poste (`MenuItem.stationId`).
+- Côté frontend, [restaurant.service.ts](../frontend/src/app/core/services/restaurant.service.ts) garde la configuration en signal, utilisée par la cuisine, la salle, le menu et la connexion.
+
+## 15. Page d'accueil, identité de marque et PWA
+
+### 15.1 Identité KitchUp
+
+- Nom : **KitchUp**, « la cuisine connectée ». Emblème : un **chef cuisinier souriant**, en dessin animé, qui fait sauter une crêpe ([kitchup-mark.svg](../frontend/public/brand/kitchup-mark.svg)), avec une version simplifiée pour les petites tailles ([kitchup-mark-simple.svg](../frontend/public/brand/kitchup-mark-simple.svg)).
+- Déclinaisons : [favicon.svg](../frontend/public/favicon.svg), `favicon.ico` (16, 32, 48 px), icônes PWA 192 / 512 px, icône *maskable* Android, `apple-touch-icon` et image de partage 1024 px. Sources dans [frontend/design/logos/](../frontend/design/logos).
+- Le logo **du restaurant** (§14) s'affiche dans l'application ; la marque KitchUp reste sur l'accueil, la connexion et « Propulsé par KitchUp ».
+
+### 15.2 Page d'accueil
+
+[landing.component.html](../frontend/src/app/features/landing/landing.component.html), route publique `/` :
+- héros avec la mascotte, un ticket cuisine et un téléphone de serveur reproduits en HTML ;
+- un écran par poste (serveur, cuisine, salle), le parcours en 4 étapes, « Fait pour tous les restaurants », l'installation sur chaque appareil ;
+- bouton **« Voir la démo »** vers la page de connexion, qui présente la démo « **Brasserie du Marché** » (3 niveaux, 28 tables, 4 postes) et ses comptes ;
+- thème clair / sombre et mise en page adaptée au téléphone.
+
+### 15.3 Application installable (PWA)
+
+- [manifest.webmanifest](../frontend/public/manifest.webmanifest) : nom, icônes, couleurs, affichage `standalone`, démarrage sur `/orders`, raccourcis.
+- **Service worker Angular** (`@angular/service-worker`, [ngsw-config.json](../frontend/ngsw-config.json)) : l'application, les icônes et les polices sont mises en cache ; `/api`, `/ws`, `/socket.io` et `/uploads` ne passent jamais par le cache. Activé seulement en production.
+- **Invitation à installer** ([install-prompt.component.ts](../frontend/src/app/shared/install-prompt/install-prompt.component.ts)) : l'appareil et le navigateur sont détectés. À l'arrivée sur l'application, si elle n'est pas installée, un **popup « Installer »** s'ouvre après 2,5 s :
+  - Chrome / Edge sur ordinateur et Android : fenêtre d'installation native (`beforeinstallprompt`) ;
+  - iPhone / iPad : marche à suivre Partager → « Sur l'écran d'accueil » ;
+  - autres navigateurs Android : marche à suivre par le menu ⋮.
+  « Plus tard » ou un refus le masque 7 jours ; rien ne s'affiche une fois l'application installée.
+- **Conditions** : HTTPS (ou `localhost`). Sur iPhone, pas de vibration ni de fenêtre d'installation native, et le son n'est autorisé qu'après une première interaction.
+
+## 16. Axes d'amélioration et d'évolution
+
+### 16.1 Améliorations à court terme
+
+- **Numéro de commande lisible** (« N° 042 », remis à zéro chaque jour), utilisé sur le ticket, l'annonce vocale et le chat, à la place des 4 caractères de l'identifiant.
+- **Notifications push** (Web Push) : prévenir le serveur d'un plat prêt ou d'un message même application fermée, y compris sur iPhone (PWA installée, iOS 16.4+).
+- **Mode hors ligne** : mettre en file les commandes et les messages pendant une coupure, puis les envoyer au retour du réseau.
+- **Photos des nouveaux plats** et redimensionnement / ré-encodage des logos téléversés (suppression des métadonnées).
+- **Tests de bout en bout** (Playwright) sur les parcours clés et **audit d'accessibilité automatisé** (axe-core) dans la CI.
+- **Sécurité** : HTTPS dans la configuration Docker, durée maximale absolue des sessions, « déconnecter tous mes appareils », coupure des sockets à la révocation de la session, limite de tentatives partagée (Redis), nettoyage des sessions révoquées ([§10.6](#106-limites-connues)).
+- **Droits du chat** : réserver la conversation d'une commande au serveur concerné, à la cuisine et au responsable.
+
+### 16.2 Évolutions fonctionnelles
+
+- **Éditeur de plan de salle** : ajouter des niveaux, des zones et des tables, les déplacer à la souris, sans passer par le seed.
+- **Éditeur de carte** : plats, prix, catégories, photos, allergènes, disponibilité (« épuisé »), menus et formules.
+- **Gestion des postes** depuis les réglages (ajouter, renommer, réordonner), et envoi par plat (entrées puis plats : « réclamer la suite »).
+- **Addition et encaissement** : ticket de table, partage de l'addition, export comptable ; à terme, lien avec une caisse certifiée.
+- **Réservations en ligne** pour les clients, avec rappel et liste d'attente.
+- **Commande par QR code** à table, envoyée en cuisine après validation du serveur.
+- **Statistiques** : temps de préparation par poste, plats les plus vendus, affluence par heure, retards.
+- **Gestion du personnel** : comptes, rôles, invitations et mots de passe depuis l'application.
+
+### 16.3 Vers un logiciel pour tous les restaurants
+
+- **Multi-restaurant (*multi-tenant*)** : inscription d'un restaurant, isolation des données par `restaurantId`, sous-domaine ou URL par établissement, choix du logo à l'inscription.
+- **Modèles par type d'établissement** (brasserie, pizzeria, restauration rapide, bar, traiteur) : postes, zones et étapes de service préconfigurés.
+- **Stockage des fichiers** : passer du volume Docker à un stockage objet (S3 ou équivalent) quand il y aura plusieurs restaurants ou plusieurs instances.
+- **Montée en charge** : plusieurs instances du backend derrière le proxy, avec un adaptateur Redis pour Socket.IO et le bus d'événements.
+- **Internationalisation** : langues, devises et formats de date.
+- **Abonnement** : offres, période d'essai, facturation.

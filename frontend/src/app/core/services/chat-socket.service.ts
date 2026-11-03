@@ -1,10 +1,11 @@
-import {isPlatformBrowser} from '@angular/common';
-import {Injectable, PLATFORM_ID, inject, signal} from '@angular/core';
+import {DOCUMENT, isPlatformBrowser} from '@angular/common';
+import {Injectable, PLATFORM_ID, computed, effect, inject, signal} from '@angular/core';
+import {NavigationEnd, Router} from '@angular/router';
 import {io, type Socket} from 'socket.io-client';
 import {chatMessageCreatedEventSchema} from '@resto/shared';
 import {socketIoUrl} from '../config';
 import {AuthService} from './auth.service';
-import {ChatApiService, type ChatMessageWithId} from './chat-api.service';
+import {ChatApiService, type ChannelSummary, type ChatMessageWithId} from './chat-api.service';
 import {NetworkMonitorService} from './network-monitor.service';
 
 /**
@@ -32,6 +33,66 @@ export class ChatSocketService {
   /** Incrémenté à chaque création / changement de statut de commande : la
    * liste des canaux `order-<id>` dépend des commandes existantes. */
   readonly orderChanges = signal(0);
+  /** Dernier message et non-lus par canal, tenus à jour en direct. */
+  readonly summaries = signal<Record<string, ChannelSummary>>({});
+  /** Total des messages non lus, tous canaux confondus (onglet Chat, titre de la page). */
+  readonly totalUnread = computed(() =>
+    Object.values(this.summaries()).reduce((n, s) => n + s.unread, 0),
+  );
+
+  private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
+  private readTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor() {
+    if (!isPlatformBrowser(this.platformId)) return;
+    // Connexion / déconnexion selon la session.
+    effect(() => {
+      if (this.authService.user()) {
+        this.connect();
+      } else {
+        this.disconnect();
+        this.summaries.set({});
+      }
+    });
+    // « (3) Chat · KitchUp » dans l'onglet du navigateur.
+    effect(() => this.applyTitle(this.totalUnread()));
+    this.router.events.subscribe((e) => {
+      if (e instanceof NavigationEnd) setTimeout(() => this.applyTitle(this.totalUnread()));
+    });
+    // Retour sur l'onglet : le canal ouvert est lu.
+    this.document.addEventListener('visibilitychange', () => {
+      if (!this.document.hidden && this.currentChannel) this.markRead(this.currentChannel);
+    });
+  }
+
+  private applyTitle(unread: number): void {
+    const base = this.document.title.replace(/^\(\d+\)\s/, '');
+    this.document.title = unread > 0 ? `(${unread}) ${base}` : base;
+  }
+
+  /** Recharge le résumé des conversations depuis le serveur. */
+  async refreshSummary(): Promise<void> {
+    try {
+      const list = await this.chatApi.summary();
+      const map: Record<string, ChannelSummary> = {};
+      for (const s of list) map[s.channelId] = s;
+      // Le canal ouvert et visible est considéré comme lu.
+      if (this.currentChannel && map[this.currentChannel] && !this.document.hidden) {
+        map[this.currentChannel] = {...map[this.currentChannel], unread: 0};
+      }
+      this.summaries.set(map);
+    } catch {
+      /* hors ligne : on garde l'état courant */
+    }
+  }
+
+  /** Marque un canal lu, côté écran tout de suite et côté serveur (regroupé). */
+  private markRead(channelId: string): void {
+    this.summaries.update((m) => (m[channelId]?.unread ? {...m, [channelId]: {...m[channelId], unread: 0}} : m));
+    if (this.readTimer) clearTimeout(this.readTimer);
+    this.readTimer = setTimeout(() => void this.chatApi.markRead(channelId).catch(() => {}), 400);
+  }
 
   private socket: Socket | null = null;
   private currentChannel: string | null = null;
@@ -51,6 +112,9 @@ export class ChatSocketService {
 
     socket.on('connect', () => {
       this.connected.set(true);
+      // (Re)connexion : on rattrape les messages arrivés pendant la coupure.
+      void this.refreshSummary();
+      if (this.currentChannel) void this.joinChannel(this.currentChannel);
       this.monitor.record({
         strategy: 'chat',
         kind: 'lifecycle',
@@ -83,10 +147,30 @@ export class ChatSocketService {
 
     socket.on('chat:message:created', (raw: unknown) => {
       const parsed = chatMessageCreatedEventSchema.safeParse(raw);
-      if (!parsed.success || parsed.data.channelId !== this.currentChannel) {
+      if (!parsed.success) {
         return;
       }
-      const latencyMs = Math.max(0, Date.now() - parsed.data.createdAt.getTime());
+      const msg = parsed.data;
+      const mine = msg.authorId === this.authService.user()?.id;
+      const open = msg.channelId === this.currentChannel;
+      // Résumé de la conversation : aperçu et compteur de non-lus.
+      this.summaries.update((m) => {
+        const prev = m[msg.channelId];
+        const counts = !mine && !(open && !this.document.hidden);
+        return {
+          ...m,
+          [msg.channelId]: {
+            channelId: msg.channelId,
+            unread: (prev?.unread ?? 0) + (counts ? 1 : 0),
+            lastMessage: {authorId: msg.authorId, content: msg.content, createdAt: msg.createdAt},
+          },
+        };
+      });
+      if (!open) {
+        return;
+      }
+      if (!mine && !this.document.hidden) this.markRead(msg.channelId);
+      const latencyMs = Math.max(0, Date.now() - msg.createdAt.getTime());
       this.monitor.record({
         strategy: 'chat',
         kind: 'event',
@@ -94,24 +178,36 @@ export class ChatSocketService {
         latencyMs,
         status: 'push',
       });
-      this.messages.update((list) => [
-        ...list,
-        {
-          id: parsed.data.messageId,
-          channelId: parsed.data.channelId,
-          authorId: parsed.data.authorId,
-          content: parsed.data.content,
-          createdAt: parsed.data.createdAt,
-        },
-      ]);
+      this.messages.update((list) =>
+        list.some((x) => x.id === msg.messageId)
+          ? list
+          : [
+              ...list,
+              {
+                id: msg.messageId,
+                channelId: msg.channelId,
+                authorId: msg.authorId,
+                content: msg.content,
+                createdAt: msg.createdAt,
+              },
+            ],
+      );
     });
   }
 
   async joinChannel(channelId: string): Promise<void> {
     this.connect();
+    if (this.currentChannel !== channelId) this.messages.set([]);
     this.currentChannel = channelId;
+    this.markRead(channelId);
     this.messages.set(await this.chatApi.history(channelId));
     this.socket?.emit('chat:channel:join', {channelId});
+  }
+
+  /** On quitte l'écran de conversation : les nouveaux messages redeviennent non lus. */
+  leaveChannel(): void {
+    this.currentChannel = null;
+    this.messages.set([]);
   }
 
   /**

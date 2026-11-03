@@ -17,6 +17,8 @@ import type {RestaurantTable} from '@resto/shared';
 import {AuthService} from '../../core/services/auth.service';
 import {FloorStateService} from '../../core/services/floor-state.service';
 import {ThemeService} from '../../core/services/theme.service';
+import {RestaurantService} from '../../core/services/restaurant.service';
+import {type AlertMode, alertWith, readAlertMode, saveAlertMode} from '../../shared/alerts';
 import {AppShellComponent} from '../../shared/app-shell/app-shell.component';
 import {type MenuItemWithId, MenuApiService} from '../../core/services/menu-api.service';
 import type {OrderWithId} from '../../core/services/orders-api.service';
@@ -24,7 +26,8 @@ import {UsersApiService} from '../../core/services/users-api.service';
 import type {FloorScene, TableVisual} from './floor-scene';
 import {TablePanelComponent, ZONE_LABELS} from './table-panel.component';
 
-const ACTIVE = new Set(['pending', 'in_preparation']);
+const ACTIVE = new Set(['pending', 'in_preparation', 'ready']);
+const SALLE_ALERT_KEY = 'rc-salle-alert';
 
 export const TABLE_STATUS_LABELS: Record<RestaurantTable['status'], string> = {
   free: 'Libre',
@@ -62,6 +65,7 @@ export class FloorComponent implements OnDestroy {
   private readonly zone = inject(NgZone);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly theme = inject(ThemeService);
+  protected readonly restaurant = inject(RestaurantService);
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('sceneHost');
   private scene: FloorScene | null = null;
@@ -76,9 +80,37 @@ export class FloorComponent implements OnDestroy {
   /** Zone cadrée par la caméra (`null` : toute la salle). */
   protected readonly activeZone = signal<string | null>(null);
   protected readonly zoneLabels = ZONE_LABELS;
-  /** Zones présentes dans le plan, dans l'ordre de la configuration. */
-  protected readonly zones = computed(() => [...new Set(this.state.tables().map((t) => t.zone))]);
-  /** Tables listées sous la scène, groupées par zone. */
+  /** Niveau de chaque zone (d'après la configuration du restaurant). */
+  private readonly levelOfZone = computed(() => {
+    const map = new Map<string, string>();
+    for (const l of this.restaurant.levels()) for (const z of l.zones) map.set(z.key, l.id);
+    return map;
+  });
+  protected readonly levels = computed(() => this.restaurant.levels());
+  private readonly chosenLevel = signal<string | null>(null);
+  /** Niveau affiché : celui choisi, sinon le premier (rez-de-chaussée). */
+  protected readonly level = computed(() => this.chosenLevel() ?? this.levels()[0]?.id ?? null);
+  protected readonly currentLevel = computed(() => this.levels().find((l) => l.id === this.level()) ?? null);
+  /** Vue éclatée : tous les niveaux empilés, en lecture seule. */
+  protected readonly exploded = signal(false);
+
+  protected tableLevel(t: RestaurantTable): string | null {
+    return this.levelOfZone().get(t.zone) ?? null;
+  }
+
+  /** Zones du niveau affiché (ou toutes les zones si le restaurant n'a pas de plan par niveaux). */
+  protected readonly zones = computed(() => {
+    const lvl = this.currentLevel();
+    return lvl ? lvl.zones.map((z) => z.key) : [...new Set(this.state.tables().map((t) => t.zone))];
+  });
+  protected zoneLabel(key: string): string {
+    for (const l of this.levels()) {
+      const z = l.zones.find((x) => x.key === key);
+      if (z) return z.label;
+    }
+    return this.zoneLabels[key] ?? key;
+  }
+  /** Tables listées sous la scène, groupées par zone du niveau affiché. */
   protected readonly tableGroups = computed(() =>
     this.zones().map((z) => ({
       zone: z,
@@ -88,6 +120,29 @@ export class FloorComponent implements OnDestroy {
         .sort((a, b) => a.number - b.number),
     })),
   );
+  /** Tables dont une commande est prête au passe. */
+  protected readonly readyTables = computed(
+    () => new Set(this.state.orders().filter((o) => o.status === 'ready').map((o) => o.tableNumber)),
+  );
+  /** Résumé par niveau pour le sélecteur et la vue éclatée. */
+  protected readonly levelSummaries = computed(() =>
+    this.levels().map((l) => {
+      const keys = new Set(l.zones.map((z) => z.key));
+      const tables = this.state.tables().filter((t) => keys.has(t.zone));
+      return {
+        ...l,
+        tables,
+        occupied: tables.filter((t) => t.status === 'occupied').length,
+        ready: tables.some((t) => this.readyTables().has(t.number)),
+      };
+    }),
+  );
+
+  // Annonce « commande prête » en salle, si personne ne l'a servie après le délai.
+  protected readonly salleAlert = signal<AlertMode>('voix');
+  protected readonly salleBanner = signal<string | null>(null);
+  private readonly announceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private bannerTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly selectedTable = computed(
     () => this.state.tables().find((t) => t.number === this.selected()) ?? null,
@@ -119,6 +174,7 @@ export class FloorComponent implements OnDestroy {
       number: t.number,
       capacity: t.capacity,
       zone: t.zone,
+      level: this.levelOfZone().get(t.zone) ?? '',
       shape: t.shape,
       x: t.x,
       z: t.z,
@@ -152,9 +208,38 @@ export class FloorComponent implements OnDestroy {
       const dark = this.theme.isDark();
       if (this.sceneReady()) this.scene?.setTheme(dark);
     });
+    effect(() => {
+      const lvl = this.currentLevel();
+      if (this.sceneReady() && lvl) this.scene?.setLevel(lvl.id, lvl.style);
+    });
+    void this.restaurant.load().catch(() => {});
+    if (isPlatformBrowser(this.platformId)) this.salleAlert.set(readAlertMode(SALLE_ALERT_KEY, 'voix'));
+    // Commandes prêtes : une minuterie par commande ; annonce si elle l'est encore à l'échéance.
+    effect(() => {
+      const ready = this.state.orders().filter((o) => o.status === 'ready');
+      const delay = (this.restaurant.config()?.salleAnnounceDelaySec ?? 60) * 1000;
+      const ids = new Set(ready.map((o) => o.id));
+      for (const [id, timer] of this.announceTimers) {
+        if (!ids.has(id)) {
+          clearTimeout(timer);
+          this.announceTimers.delete(id);
+        }
+      }
+      if (!isPlatformBrowser(this.platformId)) return;
+      for (const o of ready) {
+        if (this.announceTimers.has(o.id)) continue;
+        const elapsed = Date.now() - new Date(o.updatedAt).getTime();
+        this.announceTimers.set(
+          o.id,
+          setTimeout(() => this.announceReady(o.tableNumber, delay > 0), Math.max(0, delay - elapsed)),
+        );
+      }
+    });
   }
 
   ngOnDestroy(): void {
+    for (const timer of this.announceTimers.values()) clearTimeout(timer);
+    if (this.bannerTimer) clearTimeout(this.bannerTimer);
     this.eventsSub?.unsubscribe();
     this.scene?.dispose();
     this.scene = null;
@@ -181,6 +266,32 @@ export class FloorComponent implements OnDestroy {
   protected pickFromList(t: RestaurantTable): void {
     this.activeZone.set(t.zone);
     this.select(t.number);
+  }
+
+  protected selectLevel(id: string): void {
+    this.exploded.set(false);
+    this.activeZone.set(null);
+    this.selected.set(null);
+    this.chosenLevel.set(id);
+  }
+
+  protected setSalleAlert(mode: AlertMode): void {
+    this.salleAlert.set(mode);
+    saveAlertMode(SALLE_ALERT_KEY, mode);
+    alertWith(mode, 'Annonces en salle activées.');
+  }
+
+  private announceReady(table: number, late: boolean): void {
+    const text = `Table ${table} prête au passe${late ? ', toujours pas servie' : ''}`;
+    this.salleBanner.set(text);
+    if (this.bannerTimer) clearTimeout(this.bannerTimer);
+    this.bannerTimer = setTimeout(() => this.salleBanner.set(null), 10_000);
+    alertWith(this.salleAlert(), `${text}.`);
+  }
+
+  /** Position d'une table sur le mini-plan de la vue éclatée (pourcentages). */
+  protected miniPos(t: RestaurantTable): {left: string; top: string} {
+    return {left: `${((t.x + 11) / 22) * 100}%`, top: `${((t.z + 8) / 16) * 100}%`};
   }
 
   protected hasActiveOrders(t: RestaurantTable): boolean {

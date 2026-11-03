@@ -24,6 +24,36 @@
   align-items: center;
   gap: 12px;
   font-weight: 700;
+  font-size: 20px;
+  color: inherit;
+  text-decoration: none;
+}
+.mark-img {
+  width: 44px;
+  height: 44px;
+}
+.back {
+  width: min(400px, 100%);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.resto {
+  width: min(400px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.resto-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: contain;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.resto-name {
+  font-weight: 700;
   font-size: 18px;
 }
 .mark {

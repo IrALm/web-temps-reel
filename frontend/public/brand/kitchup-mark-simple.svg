@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="KitchUp">
+  <!-- Version simplifiée pour les petites tailles (favicon) : la tête du chef, sans détails fins. -->
+  <defs>
+    <linearGradient id="kbg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2667B0"/>
+      <stop offset="1" stop-color="#173F70"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#kbg)"/>
+  <circle cx="256" cy="318" r="128" fill="#F7CBA4" stroke="#10263D" stroke-width="16"/>
+  <path d="M138 214c-48-8-68-56-44-96 20-34 66-42 96-22 10-50 50-80 66-80s56 30 66 80c30-20 76-12 96 22 24 40 4 88-44 96z" fill="#FFFFFF" stroke="#10263D" stroke-width="16" stroke-linejoin="round"/>
+  <rect x="140" y="184" width="232" height="60" rx="16" fill="#FFFFFF" stroke="#10263D" stroke-width="16"/>
+  <path d="M188 312q24-30 48 0M276 312q24-30 48 0" fill="none" stroke="#10263D" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="176" cy="350" r="20" fill="#F29A8B"/>
+  <circle cx="336" cy="350" r="20" fill="#F29A8B"/>
+  <path d="M206 366q50 56 100 0z" fill="#8E2C2C" stroke="#10263D" stroke-width="12" stroke-linejoin="round"/>
+</svg>

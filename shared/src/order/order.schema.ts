@@ -1,8 +1,14 @@
 import {z} from 'zod';
 
+/**
+ * Cycle de vie : pending → in_preparation → ready (prête au passe) → served.
+ * Annulation possible avant le service. Le serveur peut revenir de `served`
+ * à `ready` pendant quelques secondes (« servie » tapé par erreur).
+ */
 export const orderStatusSchema = z.enum([
   'pending',
   'in_preparation',
+  'ready',
   'served',
   'cancelled',
 ]);
@@ -13,6 +19,8 @@ export const menuItemSchema = z.object({
   category: z.string().min(1),
   /** URL relative (fichier local servi par le frontend) ou absolue (API externe). */
   imageUrl: z.string().min(1).optional(),
+  /** Poste de cuisine qui prépare ce plat (chaud, froid, bar…). */
+  stationId: z.string().nullable().optional(),
 });
 
 export const orderItemSchema = z.object({

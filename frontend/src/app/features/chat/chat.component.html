@@ -1,55 +1,120 @@
 <app-shell title="Chat d'équipe" [flush]="true">
-  <div class="body">
-    <nav class="channels" aria-label="Canaux">
-      <h2 class="channels-title">Canaux</h2>
-      @for (c of channels(); track c.id) {
-        <button
-          type="button"
-          class="channel"
-          [class.active]="activeChannel() === c.id"
-          [attr.aria-current]="activeChannel() === c.id ? 'true' : null"
-          (click)="select(c.id)"
-        >
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          {{ c.name }}
+  <div class="body" [class.has-thread]="activeChannel()">
+    <!-- ===================================== Liste des conversations -->
+    <nav class="list" aria-label="Conversations">
+      @for (s of sections(); track s.title) {
+        @if (s.title) {
+          <h2 class="sec">{{ s.title }}</h2>
+        }
+        @for (c of s.items; track c.id) {
+          <ng-container *ngTemplateOutlet="row; context: {$implicit: c}" />
+        }
+      }
+
+      @if (done().length) {
+        <button type="button" class="sec sec-btn" [attr.aria-expanded]="showDone()" (click)="showDone.set(!showDone())">
+          <svg class="i chev" [class.open]="showDone()" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          Terminées ({{ done().length }})
+          @if (doneUnread()) {
+            <span class="nav-badge" [attr.aria-label]="unreadLabel(doneUnread())">{{ doneUnread() }}</span>
+          }
         </button>
+        @if (showDone()) {
+          @for (c of done(); track c.id) {
+            <ng-container *ngTemplateOutlet="row; context: {$implicit: c}" />
+          }
+        }
       }
     </nav>
 
-    <section class="thread">
-      <h2 class="thread-title">{{ channelName(activeChannel()) }}</h2>
+    <ng-template #row let-c>
+      <button type="button" class="conv" [class.on]="activeChannel() === c.id" [class.done]="c.done"
+        [attr.aria-current]="activeChannel() === c.id ? 'true' : null" (click)="select(c.id)">
+        <ng-container *ngTemplateOutlet="avatar; context: {$implicit: c}" />
+        <span class="c-main">
+          <span class="c-top">
+            <b class="c-title">{{ c.title }}</b>
+            <span class="c-time" [class.hot]="c.summary?.unread">{{ when(c) }}</span>
+          </span>
+          @if (c.ref) {
+            <span class="c-ref">{{ c.ref }}@if (c.mine) { · <span class="me">moi</span>}</span>
+          }
+          <span class="c-bottom">
+            <span class="c-prev" [class.strong]="c.summary?.unread">{{ preview(c) }}</span>
+            @if (c.summary?.unread) {
+              <span class="nav-badge" [attr.aria-label]="unreadLabel(c.summary.unread)">{{ c.summary.unread > 99 ? '99+' : c.summary.unread }}</span>
+            }
+          </span>
+        </span>
+      </button>
+    </ng-template>
 
-      <div class="messages" role="log" aria-live="polite" aria-label="Messages">
-        @for (m of chat.messages(); track m.id) {
-          <div class="message" [class.mine]="isMine(m.authorId)">
-            <div class="meta">{{ authorName(m.authorId) }} · {{ m.createdAt | date: 'HH:mm' }}</div>
-            <div class="bubble">{{ m.content }}</div>
-          </div>
-        } @empty {
-          <p class="empty">Aucun message pour l'instant.</p>
-        }
-      </div>
-
-      @if (sendError()) {
-        <div class="send-error" role="alert">{{ sendError() }}</div>
+    <ng-template #avatar let-c>
+      @if (c.general) {
+        <span class="av av-logo" aria-hidden="true">
+          <img [src]="restaurant.logoUrl() || '/brand/kitchup-mark.svg'" alt="" />
+        </span>
+      } @else {
+        <span class="av" [attr.data-status]="c.order?.status" aria-hidden="true">{{ c.table }}</span>
       }
-      <div class="composer">
-        <input
-          type="text"
-          placeholder="Écrire un message…"
-          aria-label="Message"
-          [maxlength]="maxLength"
-          [(ngModel)]="draft"
-          (ngModelChange)="sendError.set(null)"
-          (keyup.enter)="send()"
-        />
-        @if (draft.length > maxLength - 100) {
-          <span class="counter">{{ draft.length }}/{{ maxLength }}</span>
+    </ng-template>
+
+    <!-- ===================================== Conversation -->
+    <section class="thread" [attr.aria-label]="active()?.title ?? 'Conversation'">
+      @if (active(); as c) {
+        <header class="t-head">
+          <button type="button" class="icon-btn back" (click)="back()" aria-label="Retour aux conversations">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <ng-container *ngTemplateOutlet="avatar; context: {$implicit: c}" />
+          <div class="t-txt">
+            <h2>{{ c.title }}</h2>
+            <p>
+              @if (c.general) {
+                Toute l'équipe
+              } @else {
+                {{ c.ref }} · {{ statusLabel(c) }} · {{ waiterName(c) }}
+              }
+            </p>
+          </div>
+        </header>
+
+        <div class="messages" #scroller role="log" aria-live="polite" aria-label="Messages">
+          @for (r of rows(); track r.key) {
+            @if (r.kind === 'day') {
+              <p class="day"><span>{{ r.label }}</span></p>
+            } @else {
+              <div class="msg" [class.mine]="r.mine" [class.first]="r.first">
+                <div class="bubble">
+                  @if (r.first && !r.mine) {
+                    <b class="who">{{ r.author }}</b>
+                  }
+                  <span class="txt">{{ r.content }}</span>
+                  <time class="at" [attr.datetime]="r.at.toISOString()">{{ r.at | date: 'HH:mm' }}</time>
+                </div>
+              </div>
+            }
+          } @empty {
+            <p class="empty-t">Aucun message pour l'instant. Écrivez le premier.</p>
+          }
+        </div>
+
+        @if (sendError()) {
+          <div class="send-error" role="alert">{{ sendError() }}</div>
         }
-        <button type="button" (click)="send()" [disabled]="sending()" aria-label="Envoyer">
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
-        </button>
-      </div>
+        <div class="composer">
+          <input type="text" placeholder="Écrire un message…" aria-label="Message" [maxlength]="maxLength"
+            [(ngModel)]="draft" (ngModelChange)="sendError.set(null)" (keyup.enter)="send()" />
+          @if (draft.length > maxLength - 100) {
+            <span class="counter">{{ draft.length }}/{{ maxLength }}</span>
+          }
+          <button type="button" class="send" (click)="send()" [disabled]="sending() || !draft.trim()" aria-label="Envoyer">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+          </button>
+        </div>
+      } @else {
+        <p class="pick">Choisissez une conversation.</p>
+      }
     </section>
   </div>
 </app-shell>

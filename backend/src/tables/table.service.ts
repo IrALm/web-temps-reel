@@ -16,7 +16,7 @@ const STATUS_LABELS: Record<TableStatus, string> = {
   reserved: 'Réservée',
 };
 
-const ACTIVE_ORDER_STATUSES = ['pending', 'in_preparation'] as const;
+const ACTIVE_ORDER_STATUSES = ['pending', 'in_preparation', 'ready'] as const;
 
 /**
  * Occupation des tables de la salle (jumeau numérique).

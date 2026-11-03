@@ -5,6 +5,13 @@ import {PrismaService} from '../prisma/prisma.service.js';
 
 export type PostMessageInput = Omit<ChatMessage, 'createdAt'>;
 
+/** Résumé d'un canal pour la liste des conversations. */
+export interface ChannelSummary {
+  channelId: string;
+  unread: number;
+  lastMessage: {authorId: string; content: string; createdAt: Date} | null;
+}
+
 export const GENERAL_CHANNEL = 'restaurant-general';
 const ORDER_CHANNEL_PREFIX = 'order-';
 
@@ -55,5 +62,41 @@ export class ChatService {
     });
 
     return message;
+  }
+
+  /**
+   * Dernier message et nombre de non-lus de chaque canal qui a des messages.
+   * Non lu = écrit par quelqu'un d'autre après la dernière lecture de l'utilisateur.
+   */
+  async summary(userId: string): Promise<ChannelSummary[]> {
+    const [lasts, unread] = await Promise.all([
+      this.prisma.$queryRaw<{channelId: string; authorId: string; content: string; createdAt: Date}[]>`
+        SELECT DISTINCT ON ("channelId") "channelId", "authorId", "content", "createdAt"
+        FROM "ChatMessage"
+        ORDER BY "channelId", "createdAt" DESC`,
+      this.prisma.$queryRaw<{channelId: string; count: bigint}[]>`
+        SELECT m."channelId", COUNT(*) AS count
+        FROM "ChatMessage" m
+        LEFT JOIN "ChatRead" r ON r."channelId" = m."channelId" AND r."userId" = ${userId}
+        WHERE m."authorId" <> ${userId}
+          AND (r."lastReadAt" IS NULL OR m."createdAt" > r."lastReadAt")
+        GROUP BY m."channelId"`,
+    ]);
+    const counts = new Map(unread.map((u) => [u.channelId, Number(u.count)]));
+    return lasts.map((l) => ({
+      channelId: l.channelId,
+      unread: counts.get(l.channelId) ?? 0,
+      lastMessage: {authorId: l.authorId, content: l.content, createdAt: l.createdAt},
+    }));
+  }
+
+  /** Marque le canal comme lu jusqu'à maintenant. */
+  async markRead(userId: string, channelId: string): Promise<void> {
+    const lastReadAt = new Date();
+    await this.prisma.chatRead.upsert({
+      where: {userId_channelId: {userId, channelId}},
+      create: {userId, channelId, lastReadAt},
+      update: {lastReadAt},
+    });
   }
 }

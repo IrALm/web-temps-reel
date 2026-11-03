@@ -10,7 +10,8 @@ export const ORDER_STATUS_META: Record<
     color: 'var(--prep)',
     bg: 'var(--prep-bg)',
   },
-  served: {label: 'Servie', color: 'var(--served)', bg: 'var(--served-bg)'},
+  ready: {label: 'Prête au passe', color: 'var(--ok)', bg: 'var(--ok-soft)'},
+  served: {label: 'Servie', color: 'var(--muted)', bg: 'var(--surface-2)'},
   cancelled: {
     label: 'Annulée',
     color: 'var(--cancelled)',

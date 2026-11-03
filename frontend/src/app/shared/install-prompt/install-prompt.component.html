@@ -1,0 +1,62 @@
+@if (variant() !== 'popup' && installable()) {
+  <button type="button" class="btn install" [class.primary]="variant() === 'hero'" [class.hero]="variant() === 'hero'" (click)="install()">
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+    Installer l'application
+  </button>
+}
+
+@if (popupOpen()) {
+  <div class="sheet-bg" (click)="later()"></div>
+  <div class="sheet pop" role="dialog" aria-modal="true" aria-labelledby="inst-title" aria-describedby="inst-desc"
+    (keydown.escape)="later()">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="pop-head">
+      <img src="/icons/icon-192.png" alt="" width="56" height="56" />
+      <div>
+        <h3 id="inst-title">Installer KitchUp</h3>
+        <p id="inst-desc">Sur {{ deviceLabel() }} : ouverture en plein écran, accès direct depuis l'écran d'accueil, alertes « plat prêt ».</p>
+      </div>
+    </div>
+    <div class="pop-act">
+      <button type="button" class="btn" (click)="later()">Plus tard</button>
+      <button type="button" class="btn primary" (click)="install()" autofocus>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>
+        Installer
+      </button>
+    </div>
+  </div>
+}
+
+@if (showHelp()) {
+  <div class="sheet-bg" (click)="showHelp.set(false)"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" (keydown.escape)="showHelp.set(false)">
+    <div class="grab" aria-hidden="true"></div>
+    <h3 id="help-title">Installer KitchUp sur {{ deviceLabel() }}</h3>
+    <ol class="steps">
+      @switch (device()) {
+        @case ('ios') {
+          <li>
+            Touchez le bouton <b>Partager</b>
+            <svg class="i" viewBox="0 0 24 24" aria-label="(carré avec une flèche vers le haut)"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9"/></svg>
+            @if (browser() === 'safari') { en bas de l'écran. } @else { du navigateur. }
+          </li>
+          <li>Faites défiler et choisissez <b>Sur l'écran d'accueil</b>.</li>
+          <li>Touchez <b>Ajouter</b> : KitchUp s'ouvre ensuite en plein écran.</li>
+          @if (browser() !== 'safari') {
+            <li class="note">Si l'option n'apparaît pas, ouvrez cette page dans <b>Safari</b>.</li>
+          }
+        }
+        @case ('android') {
+          <li>Ouvrez le menu du navigateur <b>⋮</b> (en haut ou en bas à droite).</li>
+          <li>Choisissez <b>Installer l'application</b> ou <b>Ajouter à l'écran d'accueil</b>.</li>
+          <li>Confirmez : l'icône KitchUp apparaît sur votre écran d'accueil.</li>
+        }
+        @default {
+          <li>Ouvrez cette page dans <b>Chrome</b> ou <b>Edge</b>.</li>
+          <li>Cliquez sur l'icône d'installation dans la barre d'adresse, ou menu <b>⋮</b> puis <b>Installer KitchUp</b>.</li>
+        }
+      }
+    </ol>
+    <button type="button" class="btn primary block" (click)="showHelp.set(false)">J'ai compris</button>
+  </div>
+}

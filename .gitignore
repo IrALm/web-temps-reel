@@ -29,3 +29,6 @@ Thumbs.db
 # Docker
 *.tar
 /generated/prisma
+
+# Logos téléversés en développement
+frontend/public/uploads/

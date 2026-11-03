@@ -19,6 +19,8 @@ import {type MenuItemWithId, MenuApiService} from '../../core/services/menu-api.
 import {type OrderWithId, OrdersApiService} from '../../core/services/orders-api.service';
 import {RealtimeOrdersService} from '../../core/services/realtime-orders.service';
 import {UsersApiService} from '../../core/services/users-api.service';
+import {DEFAULT_LATE_MIN, DEFAULT_WARN_MIN, RestaurantService} from '../../core/services/restaurant.service';
+import {type AlertMode, alertWith, readAlertMode, saveAlertMode, speak, vibrate} from '../../shared/alerts';
 import {AppShellComponent} from '../../shared/app-shell/app-shell.component';
 import {describeHttpError} from '../../shared/http-error';
 import {ModeSelectorComponent} from '../../shared/mode-selector/mode-selector.component';
@@ -33,9 +35,9 @@ const TABLE_MAX = 999;
 const SERVED_SHOWN = 12;
 const NOTICE_DURATION_MS = 6000;
 const CANCEL_CONFIRM_MS = 4000;
-/** Seuils de l'écran cuisine (minutes) : « attention » puis « retard ». */
-export const KDS_WARN_MIN = 8;
-export const KDS_LATE_MIN = 15;
+/** Fenêtre affichée au serveur pour annuler un « servie » (le serveur accepte un peu plus). */
+const UNDO_SERVED_MS = 30_000;
+const READY_ALERT_KEY = 'rc-ready-alert';
 /** Précisions proposées en un geste ; le serveur peut aussi en écrire une. */
 const QUICK_CONSTRAINTS = [
   'sans oignon',
@@ -83,8 +85,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   protected readonly statusMeta = ORDER_STATUS_META;
   protected readonly tableMin = TABLE_MIN;
   protected readonly tableMax = TABLE_MAX;
-  protected readonly warnMin = KDS_WARN_MIN;
-  protected readonly lateMin = KDS_LATE_MIN;
+  protected readonly restaurant = inject(RestaurantService);
   protected readonly quickConstraints = QUICK_CONSTRAINTS;
   protected readonly perfOpen = signal(false);
   protected readonly menu = signal<MenuItemWithId[]>([]);
@@ -111,14 +112,30 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     }
   });
 
-  /** Commandes du serveur encore actives (servies et annulées exclues). */
-  protected readonly myOrders = computed(() => {
+  private readonly mine = computed(() => {
     const me = this.auth.user()?.id;
-    return this.realtime
-      .orders()
-      .filter((o) => o.waiterId === me && (o.status === 'pending' || o.status === 'in_preparation'))
-      .sort(byNewest);
+    return this.realtime.orders().filter((o) => o.waiterId === me);
   });
+  /** Prêtes au passe : à servir en priorité (la plus ancienne d'abord). */
+  protected readonly myReady = computed(() => this.mine().filter((o) => o.status === 'ready').sort(byOldest));
+  /** Encore en cuisine. */
+  protected readonly myActive = computed(() =>
+    this.mine()
+      .filter((o) => o.status === 'pending' || o.status === 'in_preparation')
+      .sort(byNewest),
+  );
+  /** Servies il y a moins de 30 s : le serveur peut encore annuler. */
+  protected readonly myJustServed = computed(() =>
+    this.mine()
+      .filter((o) => o.status === 'served' && this.undoLeft(o) > 0)
+      .sort(byNewest),
+  );
+  protected readonly myOrders = computed(() => [...this.myReady(), ...this.myActive()]);
+  /** Alerte quand une de mes commandes devient prête : bip (défaut), voix ou rien. */
+  protected readonly readyAlert = signal<AlertMode>('bip');
+  protected readonly readyToast = signal<OrderWithId | null>(null);
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly knownStatus = new Map<string, string>();
 
   // Cuisine : la commande la plus ancienne en premier — c'est elle qu'on prépare d'abord.
   protected readonly todo = computed(() =>
@@ -127,11 +144,27 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   protected readonly inProgress = computed(() =>
     this.realtime.orders().filter((o) => o.status === 'in_preparation').sort(byOldest),
   );
+  protected readonly readyOrders = computed(() =>
+    this.realtime.orders().filter((o) => o.status === 'ready').sort(byOldest),
+  );
   private readonly served = computed(() =>
     this.realtime.orders().filter((o) => o.status === 'served').sort(byNewest),
   );
-  protected readonly ready = computed(() => this.served().slice(0, SERVED_SHOWN));
+  protected readonly servedShown = computed(() => this.served().slice(0, SERVED_SHOWN));
   protected readonly hiddenServed = computed(() => Math.max(0, this.served().length - SERVED_SHOWN));
+
+  /** Poste affiché sur cet écran cuisine (`tous` : tous les postes). */
+  protected readonly station = signal<string>('tous');
+  /** Colonnes de l'écran cuisine, filtrées sur le poste choisi. */
+  protected readonly kdsColumns = computed(() => {
+    const keep = (list: OrderWithId[]) => list.filter((o) => this.visibleItems(o).length > 0);
+    return {
+      todo: keep(this.todo()),
+      inProgress: keep(this.inProgress()),
+      ready: keep(this.readyOrders()),
+      served: keep(this.servedShown()),
+    };
+  });
 
   /** Vue Responsable : une carte par table, en grille ; les commandes d'une
    * même table restent groupées à l'intérieur de sa carte. */
@@ -151,8 +184,9 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   });
   protected readonly countActive = computed(
     () =>
-      this.realtime.orders().filter((o) => o.status === 'pending' || o.status === 'in_preparation')
-        .length,
+      this.realtime
+        .orders()
+        .filter((o) => o.status === 'pending' || o.status === 'in_preparation' || o.status === 'ready').length,
   );
   protected readonly countServed = computed(() => this.served().length);
   protected readonly countCancelled = computed(
@@ -210,11 +244,21 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
       const todo = this.todo();
       if (this.role() !== 'cook') return;
       for (const order of todo) {
-        if (this.announced.has(order.id)) continue;
+        if (this.announced.has(order.id) || this.visibleItems(order).length === 0) continue;
         this.announced.add(order.id);
         if (Date.now() - this.openedAt < OrdersBoardComponent.ANNOUNCE_GRACE_MS) continue;
         this.liveMessage.set(`Nouvelle commande, table ${order.tableNumber}`);
         if (this.voiceOn()) this.speak(this.describeForVoice(order));
+      }
+    });
+    // Une de mes commandes devient prête : bannière, son et vibration.
+    effect(() => {
+      const mine = this.mine();
+      if (this.role() !== 'waiter') return;
+      for (const o of mine) {
+        const before = this.knownStatus.get(o.id);
+        this.knownStatus.set(o.id, o.status);
+        if (before && before !== 'ready' && before !== 'served' && o.status === 'ready') this.notifyReady(o);
       }
     });
     // Focus dans la feuille de précision à son ouverture.
@@ -237,7 +281,9 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
       } catch {
         /* stockage indisponible */
       }
+      this.readyAlert.set(readAlertMode(READY_ALERT_KEY, 'bip'));
     }
+    void this.restaurant.load().catch(() => {});
     void this.realtime.setMode(this.realtime.mode());
     void this.usersApi
       .list()
@@ -272,6 +318,11 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     );
   }
 
+  /** Libellé et couleurs du statut (typé : utilisable depuis un ng-template). */
+  protected meta(order: OrderWithId) {
+    return ORDER_STATUS_META[order.status];
+  }
+
   protected itemCount(order: OrderWithId): number {
     return order.items.reduce((sum, it) => sum + it.quantity, 0);
   }
@@ -297,9 +348,47 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     return m >= 100 ? `${m} min` : `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   }
 
+  /** Poste d'un plat (null si le plat n'en a pas). */
+  protected stationOf(menuItemId: string): string | null {
+    return this.menu().find((m) => m.id === menuItemId)?.stationId ?? null;
+  }
+
+  /** Lignes de la commande que prépare le poste affiché. */
+  protected visibleItems(order: OrderWithId): OrderWithId['items'] {
+    const st = this.station();
+    return st === 'tous' ? order.items : order.items.filter((it) => this.stationOf(it.menuItemId) === st);
+  }
+
+  /** Seuils d'une commande : ceux du poste affiché, ou du poste le plus rapide qu'elle touche. */
+  protected thresholds(order: OrderWithId): [number, number] {
+    const ids = this.station() === 'tous' ? order.items.map((it) => this.stationOf(it.menuItemId)) : [this.station()];
+    const found = ids.map((id) => this.restaurant.station(id)).filter((s) => !!s);
+    if (!found.length) return [DEFAULT_WARN_MIN, DEFAULT_LATE_MIN];
+    return [Math.min(...found.map((s) => s.warnMinutes)), Math.min(...found.map((s) => s.lateMinutes))];
+  }
+
   protected age(order: OrderWithId): '' | 'warn' | 'late' {
+    if (order.status !== 'pending' && order.status !== 'in_preparation') return '';
     const min = this.elapsedMs(order) / 60000;
-    return min >= KDS_LATE_MIN ? 'late' : min >= KDS_WARN_MIN ? 'warn' : '';
+    const [warn, late] = this.thresholds(order);
+    return min >= late ? 'late' : min >= warn ? 'warn' : '';
+  }
+
+  /** Légende : seuils du poste affiché, ou de chaque poste. */
+  protected readonly legend = computed(() => {
+    const st = this.station();
+    const list = this.restaurant.stations();
+    if (st !== 'tous') {
+      const s = list.find((x) => x.id === st);
+      return s ? [`${s.name} : attention après ${s.warnMinutes} min, retard après ${s.lateMinutes} min`] : [];
+    }
+    return list.map((s) => `${s.name} ${s.warnMinutes}/${s.lateMinutes} min`);
+  });
+
+  /** Secondes restantes pour annuler un « servie ». */
+  protected undoLeft(order: OrderWithId): number {
+    const left = UNDO_SERVED_MS - (this.now() - new Date(order.updatedAt).getTime());
+    return Math.max(0, Math.ceil(left / 1000));
   }
 
   protected minutesAgo(order: OrderWithId): string {
@@ -307,9 +396,24 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     return m < 1 ? "à l'instant" : `il y a ${m} min`;
   }
 
-  /** Étape de suivi côté serveur : 1 envoyée, 2 en cuisine, 3 servie. */
+  /** Étape de suivi côté serveur : 1 envoyée, 2 en cuisine, 3 prête, 4 servie. */
   protected step(order: OrderWithId): number {
-    return order.status === 'pending' ? 1 : order.status === 'in_preparation' ? 2 : 3;
+    return {pending: 1, in_preparation: 2, ready: 3, served: 4, cancelled: 0}[order.status];
+  }
+
+  protected setReadyAlert(mode: AlertMode): void {
+    this.readyAlert.set(mode);
+    saveAlertMode(READY_ALERT_KEY, mode);
+    // Premier geste : le navigateur autorise le son à partir de maintenant.
+    alertWith(mode, 'Alertes vocales activées.');
+  }
+
+  private notifyReady(order: OrderWithId): void {
+    this.readyToast.set(order);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.readyToast.set(null), 8000);
+    alertWith(this.readyAlert(), `Table ${order.tableNumber}, prête au passe.`);
+    vibrate();
   }
 
   // ------------------------------------------------ Panier
@@ -427,7 +531,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   }
 
   private describeForVoice(order: OrderWithId): string {
-    const items = order.items
+    const items = this.visibleItems(order)
       .map((it) => {
         const extra = it.constraints.length ? `, ${it.constraints.join(', ')}` : '';
         return `${it.quantity} ${this.menuItemName(it.menuItemId)}${extra}`;
@@ -437,17 +541,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   }
 
   private speak(text: string): void {
-    if (!this.browser || !('speechSynthesis' in window)) return;
-    try {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'fr-FR';
-      u.rate = 0.95;
-      const fr = window.speechSynthesis.getVoices().find((v) => v.lang?.startsWith('fr'));
-      if (fr) u.voice = fr;
-      window.speechSynthesis.speak(u);
-    } catch {
-      /* synthèse vocale indisponible */
-    }
+    if (this.browser) speak(text);
   }
 
   protected dismissNotice(): void {
@@ -476,5 +570,6 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     if (this.noticeTimer) clearTimeout(this.noticeTimer);
     if (this.confirmTimer) clearTimeout(this.confirmTimer);
     if (this.clockTimer) clearInterval(this.clockTimer);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
   }
 }

@@ -19,6 +19,16 @@
     </div>
   }
 
+  @if (readyToast(); as t) {
+    <div class="ready-toast" role="status">
+      <span class="rt-ico" aria-hidden="true">
+        <svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+      </span>
+      <span><b>Table {{ t.tableNumber }} prête au passe</b><br />{{ itemCount(t) }} plats à servir</span>
+      <button type="button" class="btn sm" (click)="waiterTab.set('track'); readyToast.set(null)">Voir</button>
+    </div>
+  }
+
   @switch (role()) {
     <!-- ======================================================= SERVEUR -->
     @case ('waiter') {
@@ -26,7 +36,8 @@
         <button type="button" role="tab" [attr.aria-selected]="waiterTab() === 'order'" (click)="waiterTab.set('order')">Nouvelle commande</button>
         <button type="button" role="tab" [attr.aria-selected]="waiterTab() === 'track'" (click)="waiterTab.set('track')">
           Suivi
-          @if (myOrders().length) { <span class="count">{{ myOrders().length }}</span> }
+          @if (myReady().length) { <span class="count ok">{{ myReady().length }} à servir</span> }
+          @else if (myOrders().length) { <span class="count">{{ myOrders().length }}</span> }
         </button>
       </div>
 
@@ -99,36 +110,75 @@
         </section>
 
         <section class="track" [class.hide-m]="waiterTab() !== 'track'" aria-labelledby="track-title">
-          <h2 id="track-title" class="section-title">Mes commandes en cours</h2>
-          @for (order of myOrders(); track order.id) {
-            <article class="tcard">
-              <div class="tcard-top">
-                <b class="tnum">Table {{ order.tableNumber }}</b>
-                <span class="when">{{ minutesAgo(order) }}</span>
-                <span class="pill" [style.color]="statusMeta[order.status].color" [style.background]="statusMeta[order.status].bg">
-                  {{ statusMeta[order.status].label }}
-                </span>
+          <div class="track-head">
+            <h2 id="track-title" class="section-title">Mes commandes</h2>
+            <div class="alert-pref">
+              <span id="alert-l">Alerte « prête »</span>
+              <div class="seg" role="group" aria-labelledby="alert-l">
+                <button type="button" [attr.aria-pressed]="readyAlert() === 'bip'" (click)="setReadyAlert('bip')">Bip</button>
+                <button type="button" [attr.aria-pressed]="readyAlert() === 'voix'" (click)="setReadyAlert('voix')">Voix</button>
+                <button type="button" [attr.aria-pressed]="readyAlert() === 'muet'" (click)="setReadyAlert('muet')">Muet</button>
               </div>
-              <div class="steps" role="img" [attr.aria-label]="'Étape ' + step(order) + ' sur 3'">
-                @for (s of [1, 2, 3]; track s) { <i [class.on]="s <= step(order)"></i> }
-              </div>
-              <ul class="tlines">
-                @for (it of order.items; track $index) {
-                  <li>
-                    <span class="q">{{ it.quantity }}×</span>{{ menuItemName(it.menuItemId) }}
-                    @for (c of it.constraints; track $index) { <span class="mod">{{ c }}</span> }
-                  </li>
-                }
-              </ul>
+            </div>
+          </div>
+
+          @if (myReady().length) {
+            <h3 class="sub-title ok">À servir</h3>
+            @for (order of myReady(); track order.id) {
+              <ng-container *ngTemplateOutlet="tcard; context: {$implicit: order}" />
+            }
+          }
+          <h3 class="sub-title">En cuisine</h3>
+          @for (order of myActive(); track order.id) {
+            <ng-container *ngTemplateOutlet="tcard; context: {$implicit: order}" />
+          } @empty {
+            <p class="empty">Rien en cuisine pour l'instant.</p>
+          }
+          @if (myJustServed().length) {
+            <h3 class="sub-title">Servies à l'instant</h3>
+            @for (order of myJustServed(); track order.id) {
+              <ng-container *ngTemplateOutlet="tcard; context: {$implicit: order}" />
+            }
+          }
+        </section>
+
+        <ng-template #tcard let-order>
+          <article class="tcard" [class.pickup]="order.status === 'ready'">
+            <div class="tcard-top">
+              <b class="tnum">Table {{ order.tableNumber }}</b>
+              <span class="when">{{ minutesAgo(order) }}</span>
+              <span class="pill" [style.color]="meta(order).color" [style.background]="meta(order).bg">
+                {{ meta(order).label }}
+              </span>
+            </div>
+            <div class="steps" role="img" [attr.aria-label]="'Étape ' + step(order) + ' sur 4'">
+              @for (s of [1, 2, 3, 4]; track s) { <i [class.on]="s <= step(order)"></i> }
+            </div>
+            <ul class="tlines">
+              @for (it of order.items; track $index) {
+                <li>
+                  <span class="q">{{ it.quantity }}×</span>{{ menuItemName(it.menuItemId) }}
+                  @for (c of it.constraints; track $index) { <span class="mod">{{ c }}</span> }
+                </li>
+              }
+            </ul>
+            @if (order.status === 'ready') {
+              <button type="button" class="btn primary block serve-b" (click)="advance(order, 'served')">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                Marquer servie
+              </button>
+            } @else if (order.status === 'served') {
+              <button type="button" class="btn sm" (click)="advance(order, 'ready')">
+                Annuler, pas encore servie · <span class="num">{{ undoLeft(order) }}</span> s
+              </button>
+            } @else {
               <div class="tcard-foot">
                 <span>{{ itemCount(order) }} plat{{ itemCount(order) > 1 ? 's' : '' }}</span>
                 <b class="num">{{ orderTotal(order) | number: '1.2-2' }} €</b>
               </div>
-            </article>
-          } @empty {
-            <p class="empty">Aucune commande en cours. Les commandes servies disparaissent d'ici.</p>
-          }
-        </section>
+            }
+          </article>
+        </ng-template>
       </div>
 
       @if (sheetItem(); as item) {
@@ -162,61 +212,76 @@
       <div class="kds" #kds>
         <div class="kds-bar">
           <span class="kds-clock num">{{ now() | date: 'HH:mm' }}</span>
-          <span class="kds-meta">{{ now() | date: 'EEEE d MMMM' }} · {{ todo().length + inProgress().length }} en cours</span>
+          <span class="kds-meta">{{ now() | date: 'EEEE d MMMM' }}</span>
+          @if (restaurant.stations().length) {
+            <div class="kseg" role="group" aria-label="Poste affiché sur cet écran">
+              <button type="button" [attr.aria-pressed]="station() === 'tous'" (click)="station.set('tous')">Tous les postes</button>
+              @for (st of restaurant.stations(); track st.id) {
+                <button type="button" [attr.aria-pressed]="station() === st.id" (click)="station.set(st.id)">{{ st.name }}</button>
+              }
+            </div>
+          }
           <button type="button" class="kds-btn" [attr.aria-pressed]="voiceOn()" (click)="toggleVoice()">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
-            Annonce vocale : {{ voiceOn() ? 'activée' : 'désactivée' }}
+            Voix : {{ voiceOn() ? 'activée' : 'désactivée' }}
           </button>
-          <button type="button" class="kds-btn" (click)="toggleFullscreen()">
+          <button type="button" class="kds-btn" (click)="toggleFullscreen()" aria-label="Plein écran">
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
-            Plein écran
           </button>
         </div>
         <p class="sr-only" aria-live="polite">{{ liveMessage() }}</p>
 
+        @let cols = kdsColumns();
         <div class="kds-cols">
           <section class="kcol" data-s="pending" aria-labelledby="kh-p">
-            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-p">À préparer</h2><span class="n num">{{ todo().length }}</span></div>
+            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-p">À préparer</h2><span class="n num">{{ cols.todo.length }}</span></div>
             <div class="kcol-body">
-              @for (order of todo(); track order.id) {
+              @for (order of cols.todo; track order.id) {
                 <ng-container *ngTemplateOutlet="ticket; context: {$implicit: order}" />
               } @empty { <p class="kempty">Aucune commande</p> }
             </div>
           </section>
           <section class="kcol" data-s="in_preparation" aria-labelledby="kh-i">
-            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-i">En préparation</h2><span class="n num">{{ inProgress().length }}</span></div>
+            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-i">En préparation</h2><span class="n num">{{ cols.inProgress.length }}</span></div>
             <div class="kcol-body">
-              @for (order of inProgress(); track order.id) {
+              @for (order of cols.inProgress; track order.id) {
+                <ng-container *ngTemplateOutlet="ticket; context: {$implicit: order}" />
+              } @empty { <p class="kempty">Aucune commande</p> }
+            </div>
+          </section>
+          <section class="kcol" data-s="ready" aria-labelledby="kh-r">
+            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-r">Prêtes au passe</h2><span class="n num">{{ cols.ready.length }}</span></div>
+            <div class="kcol-body">
+              @for (order of cols.ready; track order.id) {
                 <ng-container *ngTemplateOutlet="ticket; context: {$implicit: order}" />
               } @empty { <p class="kempty">Aucune commande</p> }
             </div>
           </section>
           <section class="kcol" data-s="served" aria-labelledby="kh-s">
-            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-s">Servies récemment</h2><span class="n num">{{ ready().length }}</span></div>
+            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-s">Servies récemment</h2><span class="n num">{{ cols.served.length }}</span></div>
             <div class="kcol-body">
-              @for (order of ready(); track order.id) {
+              @for (order of cols.served; track order.id) {
                 <ng-container *ngTemplateOutlet="ticket; context: {$implicit: order}" />
               } @empty { <p class="kempty">Aucune commande</p> }
-              @if (hiddenServed()) { <p class="kempty">+ {{ hiddenServed() }} plus anciennes</p> }
+              @if (hiddenServed() && station() === 'tous') { <p class="kempty">+ {{ hiddenServed() }} plus anciennes</p> }
             </div>
           </section>
         </div>
 
         <div class="kds-legend">
-          <span>Chrono depuis la prise de commande</span>
-          <span>Attention après <b>{{ warnMin }} min</b> : fond ambré</span>
-          <span>Retard après <b>{{ lateMin }} min</b> : bloc rouge et icône</span>
+          <span>Chrono depuis la prise de commande · fond ambré : attention · bloc rouge : retard</span>
+          @for (l of legend(); track l) { <b>{{ l }}</b> }
         </div>
       </div>
 
       <ng-template #ticket let-order>
-        @let a = order.status === 'served' ? '' : age(order);
+        @let a = age(order);
         <article class="ticket" [class.late]="a === 'late'" [class.done]="order.status === 'served'"
           [attr.aria-label]="'Table ' + order.tableNumber + (a === 'late' ? ', en retard' : '')">
           <div class="t-head">
             <span class="t-table">T{{ order.tableNumber }}</span>
             <span class="t-who">#{{ order.id.slice(-4).toUpperCase() }}@if (waiterName(order.waiterId)) {<br />{{ waiterName(order.waiterId) }}}</span>
-            @if (order.status === 'served') {
+            @if (order.status === 'served' || order.status === 'ready') {
               <span class="t-time num">{{ order.updatedAt | date: 'HH:mm' }}</span>
             } @else {
               <span class="t-timer num" [class.warn]="a === 'warn'" [class.late]="a === 'late'">
@@ -229,8 +294,9 @@
               </span>
             }
           </div>
+          @let shown = visibleItems(order);
           <ul class="t-items">
-            @for (it of order.items; track $index) {
+            @for (it of shown; track $index) {
               <li>
                 <span class="q num">{{ it.quantity }}×</span>
                 <span>{{ menuItemName(it.menuItemId) }}</span>
@@ -242,6 +308,9 @@
                 }
               </li>
             }
+            @if (shown.length < order.items.length) {
+              <li class="t-other">+ {{ order.items.length - shown.length }} ligne{{ order.items.length - shown.length > 1 ? 's' : '' }} sur un autre poste</li>
+            }
           </ul>
           @if (order.status === 'pending') {
             <div class="t-foot">
@@ -252,11 +321,16 @@
             </div>
           } @else if (order.status === 'in_preparation') {
             <div class="t-foot">
-              <button type="button" class="t-act done" (click)="advance(order, 'served')">
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-                Marquer servie
+              <button type="button" class="t-act ready" (click)="advance(order, 'ready')">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+                Prête, appeler la salle
               </button>
             </div>
+          } @else if (order.status === 'ready') {
+            <p class="t-wait">
+              <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+              {{ waiterName(order.waiterId) || 'Serveur' }} prévenu · en attente du service
+            </p>
           }
         </article>
       </ng-template>
@@ -292,10 +366,12 @@
                 }
                 <div class="border-foot">
                   <b class="num">{{ orderTotal(order) | number: '1.2-2' }} €</b>
-                  @if (order.status === 'pending' || order.status === 'in_preparation') {
+                  @if (order.status === 'pending' || order.status === 'in_preparation' || order.status === 'ready') {
                     <div class="border-actions">
                       @if (order.status === 'pending') {
                         <button type="button" class="btn sm" (click)="advance(order, 'in_preparation')">Commencer</button>
+                      } @else if (order.status === 'in_preparation') {
+                        <button type="button" class="btn sm" (click)="advance(order, 'ready')">Prête</button>
                       } @else {
                         <button type="button" class="btn sm" (click)="advance(order, 'served')">Marquer servie</button>
                       }

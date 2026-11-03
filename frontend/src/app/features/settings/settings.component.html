@@ -1,0 +1,91 @@
+<app-shell title="Réglages du restaurant">
+  @if (!isManager()) {
+    <p class="empty">Les réglages du restaurant sont réservés au responsable.</p>
+  } @else {
+    <form class="settings" (ngSubmit)="save()">
+      @if (message(); as m) {
+        <div class="banner" [class.success]="m.kind === 'success'" [class.error]="m.kind === 'error'" role="status">
+          <span>{{ m.text }}</span>
+          <button type="button" class="banner-close" (click)="message.set(null)" aria-label="Fermer le message">×</button>
+        </div>
+      }
+
+      <section class="card block" aria-labelledby="id-title">
+        <h2 id="id-title">Identité</h2>
+        <p class="help">Le nom et le logo apparaissent dans l'application, sur la page de connexion et sur les écrans de l'équipe.</p>
+        <label class="field name-field">
+          <span>Nom du restaurant</span>
+          <input type="text" name="name" maxlength="60" [(ngModel)]="name" required />
+        </label>
+
+        <div class="logo-row">
+          <div class="logo-preview" aria-live="polite">
+            @if (logoUrl(); as url) {
+              <img [src]="url" alt="Logo actuel" />
+            } @else {
+              <span class="no-logo">Aucun logo</span>
+            }
+          </div>
+          <div class="logo-actions">
+            <span class="label" id="presets-l">Choisir un logo proposé</span>
+            <div class="presets" role="radiogroup" aria-labelledby="presets-l">
+              @for (p of presets; track p.file) {
+                <button type="button" class="preset" role="radio" [attr.aria-checked]="logoUrl() === '/logos/' + p.file"
+                  (click)="pickPreset(p.file)" [attr.aria-label]="'Logo ' + p.label">
+                  <img [src]="'/logos/' + p.file" alt="" loading="lazy" />
+                </button>
+              }
+            </div>
+            <div class="upload">
+              <label class="btn">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></svg>
+                {{ uploading() ? 'Téléversement…' : 'Téléverser votre logo' }}
+                <input type="file" class="sr-only" accept="image/png,image/jpeg,image/webp" (change)="onFile($event)" [disabled]="uploading()" />
+              </label>
+              <span class="help">PNG, JPEG ou WebP, 2 Mo maximum. Idéalement carré.</span>
+              @if (logoUrl()) {
+                <button type="button" class="btn ghost sm" (click)="logoUrl.set(null)">Retirer le logo</button>
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card block" aria-labelledby="st-title">
+        <h2 id="st-title">Postes de cuisine</h2>
+        <p class="help">Chaque poste a ses seuils : le ticket passe en « attention » (fond ambré), puis en « retard » (bloc rouge).</p>
+        <div class="table-wrap">
+          <table class="stations">
+            <thead><tr><th scope="col">Poste</th><th scope="col">Attention après</th><th scope="col">Retard après</th></tr></thead>
+            <tbody>
+              @for (s of stations; track s.id; let i = $index) {
+                <tr>
+                  <th scope="row"><input class="input" type="text" [name]="'st-name-' + i" maxlength="30" [(ngModel)]="s.name" [attr.aria-label]="'Nom du poste ' + (i + 1)" /></th>
+                  <td><span class="min"><input class="input" type="number" min="1" max="120" [name]="'st-warn-' + i" [(ngModel)]="s.warnMinutes" [attr.aria-label]="s.name + ', attention après (minutes)'" /> min</span></td>
+                  <td><span class="min"><input class="input" type="number" min="2" max="180" [name]="'st-late-' + i" [(ngModel)]="s.lateMinutes" [attr.aria-label]="s.name + ', retard après (minutes)'" /> min</span></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="3" class="empty">Aucun poste configuré.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card block" aria-labelledby="an-title">
+        <h2 id="an-title">Annonce « commande prête » en salle</h2>
+        <p class="help">Le serveur est prévenu sur son téléphone dès qu'un plat est prêt. L'écran de la salle l'annonce aussi, après ce délai, si personne ne l'a servi.</p>
+        <label class="field delay-field">
+          <span>Annoncer en salle</span>
+          <select name="delay" [(ngModel)]="delay">
+            @for (d of delays; track d.value) { <option [ngValue]="d.value">{{ d.label }}</option> }
+          </select>
+        </label>
+      </section>
+
+      <div class="save-bar">
+        <button type="submit" class="btn primary" [disabled]="saving()">{{ saving() ? 'Enregistrement…' : 'Enregistrer les réglages' }}</button>
+      </div>
+    </form>
+  }
+</app-shell>

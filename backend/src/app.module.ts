@@ -10,6 +10,7 @@ import { RealtimeModule } from './realtime/realtime.module.js';
 import { WsUpgradeModule } from './realtime/ws-upgrade.module.js';
 import { MenuModule } from './menu/menu.module.js';
 import { TablesModule } from './tables/tables.module.js';
+import { RestaurantModule } from './restaurant/restaurant.module.js';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { TablesModule } from './tables/tables.module.js';
     RealtimeModule,
     MenuModule,
     TablesModule,
+    RestaurantModule,
   ],
 })
 export class AppModule {}

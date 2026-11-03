@@ -7,7 +7,7 @@ import {
 import {OrderService} from './order.service.js';
 
 /** Prisma et EventLogService remplacés par des doublures : on teste uniquement les règles métier. */
-function setup(order: {id: string; tableNumber: number; status: string} | null) {
+function setup(order: {id: string; tableNumber: number; status: string; updatedAt?: Date} | null) {
   const prisma = {
     order: {
       findUnique: vi.fn().mockResolvedValue(order),
@@ -52,6 +52,33 @@ describe('OrderService.updateStatus', () => {
     await expect(service.updateStatus('o1', 'served', 'pending')).rejects.toThrow(
       UnprocessableEntityException,
     );
+  });
+
+  it('fait passer une commande prête à servie', async () => {
+    const {service} = setup({id: 'o1', tableNumber: 7, status: 'ready'});
+
+    await expect(service.updateStatus('o1', 'ready', 'served')).resolves.toMatchObject({status: 'served'});
+  });
+
+  it("refuse de servir une commande qui n'est pas prête", async () => {
+    const {service} = setup({id: 'o1', tableNumber: 7, status: 'in_preparation'});
+
+    await expect(service.updateStatus('o1', 'in_preparation', 'served')).rejects.toThrow(
+      UnprocessableEntityException,
+    );
+  });
+
+  it('permet d’annuler un « servie » juste après', async () => {
+    const {service} = setup({id: 'o1', tableNumber: 7, status: 'served', updatedAt: new Date(Date.now() - 10_000)});
+
+    await expect(service.updateStatus('o1', 'served', 'ready')).resolves.toMatchObject({status: 'ready'});
+  });
+
+  it('refuse d’annuler un « servie » trop ancien', async () => {
+    const {service, prisma} = setup({id: 'o1', tableNumber: 7, status: 'served', updatedAt: new Date(Date.now() - 60_000)});
+
+    await expect(service.updateStatus('o1', 'served', 'ready')).rejects.toThrow(/Trop tard/);
+    expect(prisma.order.update).not.toHaveBeenCalled();
   });
 
   it('renvoie 404 pour une commande inconnue', async () => {

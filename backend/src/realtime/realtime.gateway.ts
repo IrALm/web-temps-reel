@@ -158,7 +158,7 @@ export class RealtimeGateway
       return {accepted: false, errorCode: !user ? 'forbidden' : 'invalid_payload'};
     }
 
-    if (!this.orderAuth.canUpdateStatus(user.role, parsed.data.requestedStatus)) {
+    if (!this.orderAuth.canUpdateStatus(user.role, parsed.data.requestedStatus, parsed.data.expectedStatus)) {
       return {accepted: false, errorCode: 'forbidden'};
     }
 
@@ -253,7 +253,9 @@ export class RealtimeGateway
 
   @OnEvent('chat_message_created')
   handleChatMessageCreated(envelope: {channelId: string}) {
-    this.server.to(channelRoom(envelope.channelId)).emit('chat:message:created', envelope);
+    // Diffusé à toute l'équipe (pas seulement au canal ouvert) : les compteurs
+    // de non-lus de toutes les conversations se mettent à jour en direct.
+    this.server.to(ROOM_MAIN).emit('chat:message:created', envelope);
   }
 
   // --- Autorisations -------------------------------------------------

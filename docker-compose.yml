@@ -14,11 +14,17 @@ services:
     # conteneurs du réseau Docker, jamais depuis l'hôte.
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # Le backend attend que la base accepte les connexions avant de migrer.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
 
   backend:
     build:
       context: .
-      dockerfile: backend/Dockerfile
+      target: backend
     container_name: restaurant-backend
     restart: unless-stopped
     # Pas de "ports" : seul le reverse proxy (service "proxy") doit
@@ -28,17 +34,26 @@ services:
       # Vide = secret aléatoire généré au démarrage (sessions perdues à
       # chaque redémarrage du backend). À définir en production.
       JWT_SECRET: ${JWT_SECRET:-}
+      # Logos téléversés par le responsable : volume partagé avec le frontend.
+      UPLOADS_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
   frontend:
     build:
       context: .
-      dockerfile: frontend/Dockerfile
+      target: frontend
     container_name: restaurant-frontend
     restart: unless-stopped
     # Pas de "ports" non plus : le frontend n'est servi qu'à travers le
     # reverse proxy (frontend:80 en interne).
+    # Les logos téléversés sont servis comme des fichiers du frontend (/uploads/),
+    # en lecture seule : seul le backend écrit dans ce volume.
+    volumes:
+      - uploads:/usr/share/nginx/html/uploads:ro
     depends_on:
       - backend
 
@@ -56,3 +71,4 @@ services:
 
 volumes:
   postgres_data:
+  uploads:

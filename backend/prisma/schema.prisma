@@ -21,6 +21,7 @@ enum Role {
 enum OrderStatus {
   pending
   in_preparation
+  ready
   served
   cancelled
 }
@@ -49,16 +50,67 @@ model User {
   orders       Order[]
   chatMessages ChatMessage[]
   sessions     Session[]
+  chatReads    ChatRead[]
 }
 
 model MenuItem {
-  id       String  @id @default(cuid())
-  name     String
-  price    Float
-  category String
-  imageUrl String?
+  id        String  @id @default(cuid())
+  name      String
+  price     Float
+  category  String
+  imageUrl  String?
+  /// Poste de cuisine qui prépare le plat (filtre de l'écran cuisine).
+  stationId String?
 
+  station    KitchenStation? @relation(fields: [stationId], references: [id], onDelete: SetNull)
   orderItems OrderItem[]
+}
+
+/// Poste de cuisine (chaud, froid, bar…), avec ses propres seuils de retard.
+model KitchenStation {
+  id          String @id
+  name        String
+  position    Int    @default(0)
+  warnMinutes Int    @default(8)
+  lateMinutes Int    @default(15)
+
+  menuItems MenuItem[]
+}
+
+/// Réglages du restaurant (une seule ligne, id = 1).
+model RestaurantSettings {
+  id                    Int      @id @default(1)
+  name                  String   @default("Mon restaurant")
+  logoUrl               String?
+  /// Annonce « commande prête » en salle si personne ne l'a servie après ce délai (0 = tout de suite).
+  salleAnnounceDelaySec Int      @default(60)
+  updatedAt             DateTime @updatedAt
+}
+
+enum LevelStyle {
+  ground
+  indoor
+  rooftop
+}
+
+/// Niveau du restaurant (rez-de-chaussée, étages, toit-terrasse).
+model FloorLevel {
+  id       String     @id
+  name     String
+  position Int
+  style    LevelStyle @default(indoor)
+
+  zones FloorZone[]
+}
+
+/// Zone d'un niveau (salle, bar, terrasse…). `RestaurantTable.zone` porte sa clé.
+model FloorZone {
+  key      String @id
+  label    String
+  levelId  String
+  position Int    @default(0)
+
+  level FloorLevel @relation(fields: [levelId], references: [id], onDelete: Cascade)
 }
 
 model Order {
@@ -92,6 +144,19 @@ model ChatMessage {
   createdAt DateTime @default(now())
 
   author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([channelId, createdAt])
+}
+
+/// Dernière lecture d'un canal par un utilisateur (compteurs de messages non lus).
+model ChatRead {
+  userId     String
+  channelId  String
+  lastReadAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channelId])
 }
 
 model Event {
@@ -137,7 +202,7 @@ model RefreshToken {
 model RestaurantTable {
   number   Int         @id
   capacity Int
-  /// Zone de la salle : "salle", "terrasse" ou "bar".
+  /// Clé de la zone (FloorZone.key), qui donne aussi le niveau.
   zone     String
   /// Position et orientation dans le plan de salle (mètres, radians).
   x        Float

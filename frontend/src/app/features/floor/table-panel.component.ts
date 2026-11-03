@@ -8,6 +8,7 @@ import {FloorStateService} from '../../core/services/floor-state.service';
 import type {MenuItemWithId} from '../../core/services/menu-api.service';
 import type {OrderWithId} from '../../core/services/orders-api.service';
 import {TablesApiService} from '../../core/services/tables-api.service';
+import {RestaurantService} from '../../core/services/restaurant.service';
 import {describeHttpError} from '../../shared/http-error';
 import {ORDER_STATUS_META} from '../../shared/order-status';
 
@@ -44,6 +45,17 @@ export class TablePanelComponent {
   private readonly floor = inject(FloorStateService);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly restaurant = inject(RestaurantService);
+
+  /** Nom de la zone (et du niveau s'il y en a plusieurs), d'après la configuration du restaurant. */
+  protected zoneName(key: string): string {
+    const levels = this.restaurant.levels();
+    for (const l of levels) {
+      const z = l.zones.find((x) => x.key === key);
+      if (z) return levels.length > 1 ? `${l.name} · ${z.label}` : z.label;
+    }
+    return ZONE_LABELS[key] ?? key;
+  }
 
   protected readonly statusMeta = ORDER_STATUS_META;
   protected readonly zoneLabels = ZONE_LABELS;
@@ -69,7 +81,7 @@ export class TablePanelComponent {
   protected readonly seatSlots = computed(() => Array.from({length: this.table().capacity}, (_, i) => i));
   protected readonly isWaiter = computed(() => this.auth.user()?.role === 'waiter');
   protected readonly activeOrders = computed(
-    () => this.orders().filter((o) => o.status === 'pending' || o.status === 'in_preparation').length,
+    () => this.orders().filter((o) => o.status === 'pending' || o.status === 'in_preparation' || o.status === 'ready').length,
   );
   protected readonly tableTotal = computed(() =>
     this.orders()

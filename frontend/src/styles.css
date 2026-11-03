@@ -1,5 +1,5 @@
 /*
- * Système de design RestoCommande — direction « Ardoise ».
+ * Système de design KitchUp — direction « Ardoise ».
  * Neutres gris bleuté, un seul accent (bleu profond), états sémantiques
  * séparés de l'accent. Clair par défaut, sombre via [data-theme="dark"]
  * ou la préférence système quand l'utilisateur n'a rien choisi.
@@ -482,6 +482,91 @@ svg.i {
   }
 }
 
+/* ------------------------------------------------------------ Feuille (bottom sheet) */
+/* Feuille « Précision » : panneau bas sur mobile, fenêtre centrée sinon. */
+.sheet-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--scrim);
+}
+.sheet {
+  position: fixed;
+  z-index: 41;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(460px, calc(100vw - 32px));
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 18px 20px 20px;
+  display: grid;
+  gap: 14px;
+  box-shadow: var(--shadow);
+}
+.grab {
+  display: none;
+}
+.sheet h3 {
+  font-size: 18px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chips button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 600;
+}
+.chips button[aria-pressed='true'] {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.sheet-act {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .sheet {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    transform: none;
+    width: auto;
+    border-radius: 22px 22px 0 0;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+  }
+  .grab {
+    display: block;
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--line-strong);
+    justify-self: center;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    animation: sheet-in 0.22s ease-out;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -491,4 +576,33 @@ svg.i {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Pastille de messages non lus (onglet Chat, conversations) */
+.nav-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--bad);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+a > .nav-badge {
+  margin-left: auto;
+}
+.tabbar a {
+  position: relative;
+}
+.tabbar a > .nav-badge {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 6px);
+  margin: 0;
+  box-shadow: 0 0 0 2px var(--surface);
 }

@@ -1,18 +1,25 @@
 import {HttpErrorResponse} from '@angular/common/http';
 import {Component, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {Router} from '@angular/router';
+import {Router, RouterLink} from '@angular/router';
 import {AuthService} from '../../core/services/auth.service';
+import {RestaurantService} from '../../core/services/restaurant.service';
+import {InstallPromptComponent} from '../../shared/install-prompt/install-prompt.component';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink, InstallPromptComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',
 })
 export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  protected readonly restaurant = inject(RestaurantService);
+
+  constructor() {
+    void this.restaurant.load().catch(() => {});
+  }
 
   protected name = '';
   protected password = '';

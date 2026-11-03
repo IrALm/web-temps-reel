@@ -85,7 +85,7 @@ export class OrdersController {
     @Body(new ZodValidationPipe(updateOrderStatusSchema))
     body: UpdateOrderStatus,
   ) {
-    if (!this.orderAuth.canUpdateStatus(user.role, body.requestedStatus)) {
+    if (!this.orderAuth.canUpdateStatus(user.role, body.requestedStatus, body.expectedStatus)) {
       throw new ForbiddenException('Ce rôle ne peut pas appliquer cette transition');
     }
     return this.orderService.updateStatus(
