@@ -1,7 +1,4 @@
 :host {
-  --free: oklch(0.6 0.13 150);
-  --occupied: oklch(0.62 0.16 45);
-  --reserved: oklch(0.55 0.14 262);
   position: absolute;
   top: 64px;
   right: 14px;
@@ -26,7 +23,7 @@
   border-radius: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  box-shadow: 0 12px 40px oklch(0.3 0.03 40 / 0.18);
+  box-shadow: var(--shadow);
   overflow: hidden;
 }
 .panel[data-status='occupied'] { --status: var(--occupied); }
@@ -48,7 +45,7 @@
   height: 40px;
   border-radius: 12px;
   background: var(--status);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 17px;
   font-weight: 700;
 }
@@ -58,7 +55,7 @@
 }
 .title h2 {
   margin: 0;
-  font-family: 'Lora', serif;
+  font-family: var(--font-cond);
   font-size: 18px;
 }
 .title p {
@@ -70,7 +67,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--status);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 11.5px;
   font-weight: 700;
 }
@@ -252,12 +249,12 @@ button.danger-solid {
   font-weight: 700;
   border: none;
 }
-button.primary { background: var(--accent); color: #fff; }
+button.primary { background: var(--accent); color: var(--on-accent); }
 button.primary:hover { background: var(--accent-hover); }
 button.secondary { background: var(--accent-soft); color: var(--accent); }
 button.ghost { background: var(--surface-alt); color: var(--text); }
 button.ghost.danger { color: var(--danger); }
-button.danger-solid { background: var(--danger); color: #fff; }
+button.danger-solid { background: var(--danger); color: var(--surface); }
 button:disabled { opacity: 0.55; cursor: default; }
 .buttons {
   display: flex;
@@ -363,7 +360,7 @@ button.link {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: oklch(0.25 0.02 40 / 0.35);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
   animation: fade 0.18s ease;
 }
@@ -373,7 +370,7 @@ button.link {
   padding: 18px;
   border-radius: 14px;
   background: var(--surface);
-  box-shadow: 0 12px 40px oklch(0.3 0.03 40 / 0.3);
+  box-shadow: var(--shadow);
 }
 .confirm h3 {
   margin: 0 0 6px;
@@ -401,4 +398,20 @@ button.link {
   @keyframes slide-up {
     from { opacity: 0; transform: translateY(30px); }
   }
+}
+
+/* Libre : pastille neutre à contour (lisible sans la couleur). */
+.panel[data-status='free'] .num {
+  background: var(--surface-2);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 2px var(--line-strong);
+}
+.panel[data-status='free'] .status {
+  background: var(--surface-2);
+  color: var(--fg);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+.close {
+  width: 40px;
+  height: 40px;
 }

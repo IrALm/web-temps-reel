@@ -12,16 +12,17 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import {RouterLink} from '@angular/router';
 import type {Subscription} from 'rxjs';
 import type {RestaurantTable} from '@resto/shared';
 import {AuthService} from '../../core/services/auth.service';
 import {FloorStateService} from '../../core/services/floor-state.service';
+import {ThemeService} from '../../core/services/theme.service';
+import {AppShellComponent} from '../../shared/app-shell/app-shell.component';
 import {type MenuItemWithId, MenuApiService} from '../../core/services/menu-api.service';
 import type {OrderWithId} from '../../core/services/orders-api.service';
 import {UsersApiService} from '../../core/services/users-api.service';
 import type {FloorScene, TableVisual} from './floor-scene';
-import {TablePanelComponent} from './table-panel.component';
+import {TablePanelComponent, ZONE_LABELS} from './table-panel.component';
 
 const ACTIVE = new Set(['pending', 'in_preparation']);
 
@@ -49,7 +50,7 @@ export function ordersOfTable(table: RestaurantTable, orders: OrderWithId[]): Or
  */
 @Component({
   selector: 'app-floor',
-  imports: [RouterLink, TablePanelComponent],
+  imports: [AppShellComponent, TablePanelComponent],
   templateUrl: './floor.component.html',
   styleUrl: './floor.component.css',
 })
@@ -60,6 +61,7 @@ export class FloorComponent implements OnDestroy {
   private readonly usersApi = inject(UsersApiService);
   private readonly zone = inject(NgZone);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly theme = inject(ThemeService);
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('sceneHost');
   private scene: FloorScene | null = null;
@@ -71,6 +73,21 @@ export class FloorComponent implements OnDestroy {
   protected readonly waiterNames = signal<Partial<Record<string, string>>>({});
   protected readonly webglError = signal(false);
   protected readonly sceneReady = signal(false);
+  /** Zone cadrée par la caméra (`null` : toute la salle). */
+  protected readonly activeZone = signal<string | null>(null);
+  protected readonly zoneLabels = ZONE_LABELS;
+  /** Zones présentes dans le plan, dans l'ordre de la configuration. */
+  protected readonly zones = computed(() => [...new Set(this.state.tables().map((t) => t.zone))]);
+  /** Tables listées sous la scène, groupées par zone. */
+  protected readonly tableGroups = computed(() =>
+    this.zones().map((z) => ({
+      zone: z,
+      tables: this.state
+        .tables()
+        .filter((t) => t.zone === z)
+        .sort((a, b) => a.number - b.number),
+    })),
+  );
 
   protected readonly selectedTable = computed(
     () => this.state.tables().find((t) => t.number === this.selected()) ?? null,
@@ -131,6 +148,10 @@ export class FloorComponent implements OnDestroy {
       const selected = this.selected();
       if (this.sceneReady()) this.scene?.select(selected);
     });
+    effect(() => {
+      const dark = this.theme.isDark();
+      if (this.sceneReady()) this.scene?.setTheme(dark);
+    });
   }
 
   ngOnDestroy(): void {
@@ -146,7 +167,24 @@ export class FloorComponent implements OnDestroy {
 
   protected resetView(): void {
     this.selected.set(null);
+    this.activeZone.set(null);
     this.scene?.resetView();
+  }
+
+  protected selectZone(zone: string | null): void {
+    this.selected.set(null);
+    this.activeZone.set(zone);
+    this.scene?.focusZone(zone);
+  }
+
+  /** Depuis la liste : sélectionne la table et cadre sa zone. */
+  protected pickFromList(t: RestaurantTable): void {
+    this.activeZone.set(t.zone);
+    this.select(t.number);
+  }
+
+  protected hasActiveOrders(t: RestaurantTable): boolean {
+    return this.state.orders().some((o) => o.tableNumber === t.number && ACTIVE.has(o.status));
   }
 
   protected guestsLabel(t: RestaurantTable): string {
@@ -167,6 +205,7 @@ export class FloorComponent implements OnDestroy {
     this.zone.runOutsideAngular(() => {
       this.scene = new FloorScene(this.host().nativeElement, {
         reducedMotion,
+        dark: this.theme.isDark(),
         onSelect: (table) => this.zone.run(() => this.select(table)),
       });
     });

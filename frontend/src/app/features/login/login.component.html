@@ -1,41 +1,56 @@
 <div class="page">
-  <div class="brand">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8a2 2 0 0 0 2 2v10"/><path d="M6 2v6M10 2v6"/><path d="M17 2c-1.7 0-3 1.9-3 4.5S15.3 11 17 11v11"/></svg>
-    <span>RestoCommande</span>
-  </div>
-
-  <form class="card" (ngSubmit)="submit()">
-    <h1>Connexion</h1>
-    <p class="subtitle">Accédez au tableau de commandes de votre service.</p>
-
-    <label>
-      <span>Nom</span>
-      <input type="text" name="name" placeholder="ex. Bob Waiter" [(ngModel)]="name" autocomplete="username" />
-    </label>
-
-    <label>
-      <span>Mot de passe</span>
-      <input type="password" name="password" placeholder="••••••••" [(ngModel)]="password" autocomplete="current-password" />
-    </label>
-
-    @if (roleHint) {
-      <div class="hint">
-        <span class="dot"></span>
-        Rôle détecté : <strong>{{ roleHint }}</strong>
-      </div>
-    }
-
-    @if (error()) {
-      <div class="error">{{ error() }}</div>
-    }
-
-    <button type="submit" [disabled]="loading()">
-      {{ loading() ? 'Connexion…' : 'Se connecter' }}
-    </button>
-
-    <div class="demo">
-      Comptes de démonstration&nbsp;: <strong>Alice Manager</strong> · <strong>Bob Waiter</strong> · <strong>Chloe Cook</strong>
-      <br />Mot de passe&nbsp;: <code>password123</code>
+  <aside class="brand-panel" aria-hidden="true">
+    <div class="brand">
+      <span class="mark">RC</span>
+      <span>RestoCommande</span>
     </div>
-  </form>
+    <p class="pitch">La salle, la cuisine et le service, synchronisés en temps réel.</p>
+    <ul class="roles">
+      <li><b>Serveur</b>Prise de commande sur téléphone, suivi en direct.</li>
+      <li><b>Cuisine</b>Écran mural par colonnes d'état, chronos et alertes.</li>
+      <li><b>Responsable</b>Plan de salle 3D et vue d'ensemble du service.</li>
+    </ul>
+  </aside>
+
+  <main class="form-side">
+    <div class="brand compact" aria-hidden="true">
+      <span class="mark">RC</span>
+      <span>RestoCommande</span>
+    </div>
+
+    <form class="login" (ngSubmit)="submit()" novalidate>
+      <h1>Connexion</h1>
+      <p class="subtitle">Accédez à votre espace de service.</p>
+
+      <label class="field">
+        <span>Nom</span>
+        <input type="text" name="name" placeholder="ex. Bob Waiter" [(ngModel)]="name" autocomplete="username" required
+          [attr.aria-invalid]="error() ? 'true' : null" aria-describedby="login-error" />
+      </label>
+
+      <label class="field">
+        <span>Mot de passe</span>
+        <input type="password" name="password" placeholder="••••••••" [(ngModel)]="password" autocomplete="current-password" required
+          [attr.aria-invalid]="error() ? 'true' : null" aria-describedby="login-error" />
+      </label>
+
+      @if (roleHint) {
+        <p class="hint">
+          <span class="dot" aria-hidden="true"></span>
+          Rôle détecté : <strong>{{ roleHint }}</strong>
+        </p>
+      }
+
+      <p id="login-error" class="error" role="alert" [hidden]="!error()">{{ error() }}</p>
+
+      <button type="submit" class="btn primary block submit" [disabled]="loading()">
+        {{ loading() ? 'Connexion…' : 'Se connecter' }}
+      </button>
+
+      <div class="demo">
+        Comptes de démonstration : <strong>Alice Manager</strong> · <strong>Bob Waiter</strong> · <strong>Chloe Cook</strong>
+        <br />Mot de passe : <code>password123</code>
+      </div>
+    </form>
+  </main>
 </div>

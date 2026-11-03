@@ -38,12 +38,13 @@
   height: 26px;
   border: none;
   border-radius: 999px;
-  background: oklch(0.99 0.005 70 / 0.85);
+  background: color-mix(in oklch, var(--surface) 88%, transparent);
+  color: var(--fg);
   color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 1px 4px oklch(0.3 0.03 40 / 0.2);
+  box-shadow: var(--shadow-sm);
 }
 .nav.prev { left: 6px; }
 .nav.next { right: 6px; }

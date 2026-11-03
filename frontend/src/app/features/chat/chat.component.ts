@@ -1,12 +1,13 @@
 import {DatePipe} from '@angular/common';
 import {Component, OnDestroy, OnInit, computed, effect, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
-import {ActivatedRoute, RouterLink} from '@angular/router';
+import {ActivatedRoute} from '@angular/router';
 import type {SessionUser} from '@resto/shared';
 import {AuthService} from '../../core/services/auth.service';
 import {ChatSocketService} from '../../core/services/chat-socket.service';
 import {OrdersApiService, type OrderWithId} from '../../core/services/orders-api.service';
 import {UsersApiService} from '../../core/services/users-api.service';
+import {AppShellComponent} from '../../shared/app-shell/app-shell.component';
 
 const GENERAL_CHANNEL = 'restaurant-general';
 /** Même limite que le schéma serveur (chatMessageCreateCommandSchema). */
@@ -14,7 +15,7 @@ export const MAX_MESSAGE_LENGTH = 1000;
 
 @Component({
   selector: 'app-chat',
-  imports: [FormsModule, RouterLink, DatePipe],
+  imports: [FormsModule, DatePipe, AppShellComponent],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.css',
 })

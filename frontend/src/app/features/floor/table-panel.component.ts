@@ -14,7 +14,7 @@ import {ORDER_STATUS_META} from '../../shared/order-status';
 type Notice = {kind: 'error' | 'success'; text: string};
 type Confirm = {title: string; message: string; label: string; run: () => Promise<void>};
 
-const ZONE_LABELS: Partial<Record<string, string>> = {salle: 'Salle', terrasse: 'Terrasse', bar: 'Bar'};
+export const ZONE_LABELS: Partial<Record<string, string>> = {salle: 'Salle', terrasse: 'Terrasse', bar: 'Bar'};
 const STATUS_LABELS: Record<RestaurantTable['status'], string> = {
   free: 'Libre',
   occupied: 'Occupée',

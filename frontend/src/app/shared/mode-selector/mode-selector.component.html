@@ -1,11 +1,6 @@
-<div class="segmented">
+<div class="seg" role="group" aria-label="Mode de mise à jour en temps réel">
   @for (m of modes; track m.value) {
-    <button
-      type="button"
-      class="option"
-      [class.active]="realtime.mode() === m.value"
-      (click)="select(m.value)"
-    >
+    <button type="button" [attr.aria-pressed]="realtime.mode() === m.value" (click)="select(m.value)">
       {{ m.label }}
     </button>
   }

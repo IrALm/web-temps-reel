@@ -1,313 +1,319 @@
-<div class="page">
-  <header class="topbar">
-    <div class="brand">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8a2 2 0 0 0 2 2v10"/><path d="M6 2v6M10 2v6"/><path d="M17 2c-1.7 0-3 1.9-3 4.5S15.3 11 17 11v11"/></svg>
-      <span>RestoCommande</span>
-      <span class="role-pill">Vue {{ roleLabel() }}</span>
-    </div>
-
-    <app-mode-selector />
-
-    <div class="user-zone">
-      <div class="user-pill">
-        <div class="name">{{ auth.user()?.name }}</div>
-        <div class="role">{{ roleLabel() }}</div>
-      </div>
-      <button
-        type="button"
-        class="icon-btn"
-        [class.active]="perfOpen()"
-        title="Performance"
-        (click)="perfOpen.set(!perfOpen())"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-6 3 4 5-8"/></svg>
-      </button>
-      <button type="button" class="icon-btn" title="Déconnexion" (click)="logout()">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-      </button>
-    </div>
-  </header>
-
-  <div class="subheader">
-    <h1>Tableau de commandes</h1>
-    <a routerLink="/salle" class="chat-link">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
-      Salle 3D
-    </a>
-    <a routerLink="/chat" class="chat-link">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-      Chat d'équipe
-    </a>
-  </div>
+<app-shell [title]="pageTitle()" [flush]="role() === 'cook'">
+  <ng-container shell-actions>
+    <app-mode-selector class="mode-desktop" />
+    <button type="button" class="icon-btn" [attr.aria-pressed]="perfOpen()" (click)="perfOpen.set(!perfOpen())"
+      aria-label="Panneau de performance réseau" title="Performance réseau">
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-6 3 4 5-8"/></svg>
+    </button>
+  </ng-container>
 
   @if (notice(); as n) {
-    <div class="banner" [class.error]="n.kind === 'error'" [class.success]="n.kind === 'success'" role="status">
+    <div class="banner notice" [class.error]="n.kind === 'error'" [class.success]="n.kind === 'success'" role="status">
+      @if (n.kind === 'error') {
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+      } @else {
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      }
       <span>{{ n.text }}</span>
-      <button type="button" class="banner-close" (click)="dismissNotice()" aria-label="Fermer">×</button>
+      <button type="button" class="banner-close" (click)="dismissNotice()" aria-label="Fermer le message">×</button>
     </div>
   }
 
-  <main class="content">
-    @switch (role()) {
-      @case ('waiter') {
-        <div class="col">
-          <section class="card">
-            <div class="card-title">Nouvelle commande</div>
+  @switch (role()) {
+    <!-- ======================================================= SERVEUR -->
+    @case ('waiter') {
+      <div class="seg waiter-tabs" role="tablist" aria-label="Vue">
+        <button type="button" role="tab" [attr.aria-selected]="waiterTab() === 'order'" (click)="waiterTab.set('order')">Nouvelle commande</button>
+        <button type="button" role="tab" [attr.aria-selected]="waiterTab() === 'track'" (click)="waiterTab.set('track')">
+          Suivi
+          @if (myOrders().length) { <span class="count">{{ myOrders().length }}</span> }
+        </button>
+      </div>
 
-            <label class="field table-field">
-              <span>Numéro de table</span>
-              <input type="number" placeholder="ex. 7" [min]="tableMin" [max]="tableMax" [(ngModel)]="table" />
-            </label>
+      <div class="waiter">
+        <section class="take" [class.hide-m]="waiterTab() !== 'order'" aria-labelledby="take-title">
+          <h2 id="take-title" class="section-title">Nouvelle commande</h2>
 
-            <div class="menu-rows">
-              @for (item of menu(); track item.id) {
-                <div class="menu-row">
-                  <div class="menu-row-info">
-                    @if (item.imageUrl) {
-                      <img class="item-photo" [src]="item.imageUrl" [alt]="item.name" />
-                    } @else {
-                      <div class="item-photo item-photo-placeholder" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8a2 2 0 0 0 2 2v10"/><path d="M6 2v6M10 2v6"/><path d="M17 2c-1.7 0-3 1.9-3 4.5S15.3 11 17 11v11"/></svg>
-                      </div>
-                    }
-                    <div>
-                      <div class="item-name">{{ item.name }}</div>
-                      <div class="item-price">{{ item.price | number: '1.2-2' }} €</div>
-                    </div>
-                  </div>
-                  <div class="stepper">
-                    <button type="button" (click)="decQty(item.id)">−</button>
-                    <div class="qty">{{ qty(item.id) }}</div>
-                    <button type="button" (click)="incQty(item.id)">+</button>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="ex. sans oignon"
-                    maxlength="200"
-                    [attr.aria-label]="'Précision pour ' + item.name"
-                    [ngModel]="constraintFor(item.id)"
-                    (ngModelChange)="setConstraint(item.id, $event)"
-                  />
-                </div>
-              }
-            </div>
+          <label class="table-chip">
+            <span>Table</span>
+            <input type="number" inputmode="numeric" placeholder="n°" [min]="tableMin" [max]="tableMax" [(ngModel)]="table" aria-label="Numéro de table" />
+          </label>
 
-            <div class="order-footer">
-              <div class="total">
-                <span class="total-label">{{ formItemCount() }} plat{{ formItemCount() > 1 ? 's' : '' }}</span>
-                <span class="total-value">{{ formTotal() | number: '1.2-2' }} €</span>
-              </div>
-              <button type="button" class="primary" [disabled]="submitting()" (click)="submitOrder()">
-                {{ submitting() ? 'Envoi…' : 'Envoyer la commande' }}
-              </button>
-            </div>
-          </section>
-
-          <section>
-            <div class="section-head">
-              <div class="card-title">Mes commandes en cours</div>
-              @if (myOrders().length) {
-                <div class="swipe-hint">
-                  Faites glisser
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </div>
-              }
-            </div>
-            <div class="order-carousel">
-              @for (order of myOrders(); track order.id) {
-                <div class="order-card">
-                  <div class="order-card-head">
-                    <div class="table-chip">T{{ order.tableNumber }}</div>
-                    <div class="status-badge" [style.color]="statusMeta[order.status].color" [style.background]="statusMeta[order.status].bg">
-                      {{ statusMeta[order.status].label }}
-                    </div>
-                  </div>
-                  <app-order-photo-carousel [items]="order.items" [menu]="menu()" />
-                  <div class="order-total">{{ orderTotal(order) | number: '1.2-2' }} €</div>
-                  @if (orderConstraints(order).length) {
-                    <div class="constraint-badge">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-                      {{ orderConstraints(order).join(' · ') }}
-                    </div>
-                  }
-                </div>
-              } @empty {
-                <p class="empty">Aucune commande pour l'instant.</p>
-              }
-            </div>
-          </section>
-        </div>
-      }
-
-      @case ('cook') {
-        <div class="catalog">
-          <section class="catalog-row">
-            <div class="kanban-title pending">
-              <span class="dot"></span>À préparer
-              <span class="count">{{ todo().length }}</span>
-            </div>
-            <div class="catalog-scroll">
-              @for (order of todo(); track order.id) {
-                <div class="kanban-card pending">
-                  <div class="kanban-card-head">
-                    <span>Table {{ order.tableNumber }}</span>
-                    <span class="time">{{ order.createdAt | date: timeFormat(order) }}</span>
-                  </div>
-                  <app-order-photo-carousel class="kanban-summary" [items]="order.items" [menu]="menu()" />
-                  @if (orderConstraints(order).length) {
-                    <div class="constraint-badge small">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-                      {{ orderConstraints(order).join(' · ') }}
-                    </div>
-                  }
-                  <button type="button" class="advance prep" (click)="advance(order, 'in_preparation')">
-                    Commencer →
-                  </button>
-                </div>
-              } @empty {
-                <p class="empty">Aucune commande.</p>
-              }
-            </div>
-          </section>
-
-          <section class="catalog-row">
-            <div class="kanban-title prep">
-              <span class="dot"></span>En préparation
-              <span class="count">{{ inProgress().length }}</span>
-            </div>
-            <div class="catalog-scroll">
-              @for (order of inProgress(); track order.id) {
-                <div class="kanban-card prep">
-                  <div class="kanban-card-head">
-                    <span>Table {{ order.tableNumber }}</span>
-                    <span class="time">{{ order.createdAt | date: timeFormat(order) }}</span>
-                  </div>
-                  <app-order-photo-carousel class="kanban-summary" [items]="order.items" [menu]="menu()" />
-                  @if (orderConstraints(order).length) {
-                    <div class="constraint-badge small">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-                      {{ orderConstraints(order).join(' · ') }}
-                    </div>
-                  }
-                  <button type="button" class="advance served" (click)="advance(order, 'served')">
-                    Marquer servie →
-                  </button>
-                </div>
-              } @empty {
-                <p class="empty">Aucune commande.</p>
-              }
-            </div>
-          </section>
-
-          <section class="catalog-row">
-            <div class="kanban-title served">
-              <span class="dot"></span>Servies récemment
-              @if (hiddenServed()) {
-                <span class="muted-note">(+ {{ hiddenServed() }} plus anciennes)</span>
-              }
-            </div>
-            <div class="catalog-scroll">
-              @for (order of ready(); track order.id) {
-                <div class="kanban-card served">
-                  <div class="kanban-card-head">
-                    <span>Table {{ order.tableNumber }}</span>
-                    <span class="time">{{ order.createdAt | date: timeFormat(order) }}</span>
-                  </div>
-                  <app-order-photo-carousel class="kanban-summary" [items]="order.items" [menu]="menu()" />
-                  <div class="done">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                    Commande terminée
-                  </div>
-                </div>
-              } @empty {
-                <p class="empty">Aucune commande.</p>
-              }
-            </div>
-          </section>
-        </div>
-      }
-
-      @case ('manager') {
-        <div class="col wide">
-          <div class="kpis">
-            <div class="kpi">
-              <div class="kpi-label">Commandes en cours</div>
-              <div class="kpi-value prep">{{ countActive() }}</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Servies</div>
-              <div class="kpi-value served">{{ countServed() }}</div>
-            </div>
-            <div class="kpi">
-              <div class="kpi-label">Annulées</div>
-              <div class="kpi-value cancelled">{{ countCancelled() }}</div>
-            </div>
+          <div class="cats" role="group" aria-label="Catégories de la carte">
+            @for (c of categories(); track c) {
+              <button type="button" [attr.aria-pressed]="category() === c" (click)="category.set(c)">{{ c }}</button>
+            }
           </div>
 
-          <div class="table-boards">
-            @for (group of tableGroups(); track group.tableNumber) {
-              <div class="table-board">
-                <div class="table-board-head">
-                  <div class="cell-strong">T{{ group.tableNumber }}</div>
-                  <span class="cell-muted">
-                    {{ group.orders.length }} commande{{ group.orders.length > 1 ? 's' : '' }}
+          <ul class="menu" aria-label="Carte">
+            @for (item of visibleMenu(); track item.id) {
+              <li class="mitem" [class.picked]="qty(item.id) > 0">
+                @if (item.imageUrl) {
+                  <img class="photo" [src]="item.imageUrl" alt="" loading="lazy" />
+                } @else {
+                  <span class="photo ph" aria-hidden="true">
+                    <svg class="i" viewBox="0 0 24 24"><path d="M6 2v8a2 2 0 0 0 2 2v10"/><path d="M6 2v6M10 2v6"/><path d="M17 2c-1.7 0-3 1.9-3 4.5S15.3 11 17 11v11"/></svg>
                   </span>
-                </div>
-
-                <div class="table-board-orders">
-                  @for (order of group.orders; track order.id) {
-                    <div class="board-order">
-                      <div class="board-order-head">
-                        <span class="status-badge" [style.color]="statusMeta[order.status].color" [style.background]="statusMeta[order.status].bg">
-                          {{ statusMeta[order.status].label }}
-                        </span>
-                        <span class="cell-muted">{{ order.createdAt | date: timeFormat(order) }}</span>
-                      </div>
-
-                      <app-order-photo-carousel [items]="order.items" [menu]="menu()" size="row" />
-
-                      @if (orderConstraints(order).length) {
-                        <div class="constraint-badge small inline">
-                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-                          {{ orderConstraints(order).join(' · ') }}
-                        </div>
+                }
+                <div class="minfo">
+                  <span class="mname">{{ item.name }}</span>
+                  <span class="mprice">{{ item.price | number: '1.2-2' }} €</span>
+                  @if (qty(item.id) > 0) {
+                    @let notes = constraintsFor(item.id);
+                    <button type="button" class="note-b" [class.has]="notes.length" (click)="openSheet(item, $event)"
+                      [attr.aria-label]="notes.length ? 'Modifier la précision pour ' + item.name + ' : ' + notes.join(', ') : 'Ajouter une précision pour ' + item.name">
+                      @if (notes.length) {
+                        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                        <span>{{ notes.join(' · ') }}</span>
+                      } @else {
+                        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                        <span>Précision</span>
                       }
-
-                      <div class="order-total">{{ orderTotal(order) | number: '1.2-2' }} €</div>
-
-                      @if (order.status === 'pending' || order.status === 'in_preparation') {
-                        <div class="board-actions">
-                          @if (order.status === 'pending') {
-                            <button type="button" class="advance prep small" (click)="advance(order, 'in_preparation')">
-                              Commencer →
-                            </button>
-                          } @else {
-                            <button type="button" class="advance served small" (click)="advance(order, 'served')">
-                              Marquer servie →
-                            </button>
-                          }
-                          <button
-                            type="button"
-                            class="cancel"
-                            [class.confirming]="confirmingCancel() === order.id"
-                            (click)="cancel(order)"
-                          >
-                            {{ confirmingCancel() === order.id ? 'Confirmer l’annulation ?' : 'Annuler' }}
-                          </button>
-                        </div>
-                      }
-                    </div>
+                    </button>
                   }
                 </div>
-              </div>
+                @if (qty(item.id) > 0) {
+                  <div class="stepper">
+                    <button type="button" (click)="decQty(item.id)" [attr.aria-label]="'Retirer un ' + item.name">−</button>
+                    <output aria-live="polite">{{ qty(item.id) }}</output>
+                    <button type="button" (click)="incQty(item.id)" [attr.aria-label]="'Ajouter un ' + item.name">+</button>
+                  </div>
+                } @else {
+                  <button type="button" class="add1" (click)="incQty(item.id)" [attr.aria-label]="'Ajouter ' + item.name">
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  </button>
+                }
+              </li>
             } @empty {
-              <p class="empty">Aucune commande pour l'instant.</p>
+              <li class="empty">Chargement de la carte…</li>
             }
+          </ul>
+
+          <div class="cartbar-wrap">
+            <button type="button" class="cartbar" [disabled]="submitting() || formItemCount() === 0" (click)="submitOrder()">
+              <span class="cnt">{{ formItemCount() }}</span>
+              <span class="lbl">{{ submitting() ? 'Envoi…' : 'Envoyer en cuisine' }}</span>
+              <span class="tot">{{ formTotal() | number: '1.2-2' }} €</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="track" [class.hide-m]="waiterTab() !== 'track'" aria-labelledby="track-title">
+          <h2 id="track-title" class="section-title">Mes commandes en cours</h2>
+          @for (order of myOrders(); track order.id) {
+            <article class="tcard">
+              <div class="tcard-top">
+                <b class="tnum">Table {{ order.tableNumber }}</b>
+                <span class="when">{{ minutesAgo(order) }}</span>
+                <span class="pill" [style.color]="statusMeta[order.status].color" [style.background]="statusMeta[order.status].bg">
+                  {{ statusMeta[order.status].label }}
+                </span>
+              </div>
+              <div class="steps" role="img" [attr.aria-label]="'Étape ' + step(order) + ' sur 3'">
+                @for (s of [1, 2, 3]; track s) { <i [class.on]="s <= step(order)"></i> }
+              </div>
+              <ul class="tlines">
+                @for (it of order.items; track $index) {
+                  <li>
+                    <span class="q">{{ it.quantity }}×</span>{{ menuItemName(it.menuItemId) }}
+                    @for (c of it.constraints; track $index) { <span class="mod">{{ c }}</span> }
+                  </li>
+                }
+              </ul>
+              <div class="tcard-foot">
+                <span>{{ itemCount(order) }} plat{{ itemCount(order) > 1 ? 's' : '' }}</span>
+                <b class="num">{{ orderTotal(order) | number: '1.2-2' }} €</b>
+              </div>
+            </article>
+          } @empty {
+            <p class="empty">Aucune commande en cours. Les commandes servies disparaissent d'ici.</p>
+          }
+        </section>
+      </div>
+
+      @if (sheetItem(); as item) {
+        <div class="sheet-bg" (click)="closeSheet(false)"></div>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" (keydown.escape)="closeSheet(false)">
+          <div class="grab" aria-hidden="true"></div>
+          <h3 id="sheet-title">Précision · {{ item.name }}</h3>
+          <div class="chips" role="group" aria-label="Précisions rapides">
+            @for (c of quickConstraints; track c; let first = $first) {
+              @if (first) {
+                <button #sheetFirst type="button" [attr.aria-pressed]="sheetDraft().includes(c)" (click)="toggleQuick(c)">{{ c }}</button>
+              } @else {
+                <button type="button" [attr.aria-pressed]="sheetDraft().includes(c)" (click)="toggleQuick(c)">{{ c }}</button>
+              }
+            }
+          </div>
+          <label class="field">
+            <span>Autre précision</span>
+            <input type="text" maxlength="200" placeholder="ex. allergie aux noix" [(ngModel)]="sheetFree" (keyup.enter)="closeSheet(true)" />
+          </label>
+          <div class="sheet-act">
+            <button type="button" class="btn" (click)="closeSheet(false)">Annuler</button>
+            <button type="button" class="btn primary" (click)="closeSheet(true)">Enregistrer</button>
           </div>
         </div>
       }
     }
-  </main>
+
+    <!-- ======================================================= CUISINE -->
+    @case ('cook') {
+      <div class="kds" #kds>
+        <div class="kds-bar">
+          <span class="kds-clock num">{{ now() | date: 'HH:mm' }}</span>
+          <span class="kds-meta">{{ now() | date: 'EEEE d MMMM' }} · {{ todo().length + inProgress().length }} en cours</span>
+          <button type="button" class="kds-btn" [attr.aria-pressed]="voiceOn()" (click)="toggleVoice()">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+            Annonce vocale : {{ voiceOn() ? 'activée' : 'désactivée' }}
+          </button>
+          <button type="button" class="kds-btn" (click)="toggleFullscreen()">
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            Plein écran
+          </button>
+        </div>
+        <p class="sr-only" aria-live="polite">{{ liveMessage() }}</p>
+
+        <div class="kds-cols">
+          <section class="kcol" data-s="pending" aria-labelledby="kh-p">
+            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-p">À préparer</h2><span class="n num">{{ todo().length }}</span></div>
+            <div class="kcol-body">
+              @for (order of todo(); track order.id) {
+                <ng-container *ngTemplateOutlet="ticket; context: {$implicit: order}" />
+              } @empty { <p class="kempty">Aucune commande</p> }
+            </div>
+          </section>
+          <section class="kcol" data-s="in_preparation" aria-labelledby="kh-i">
+            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-i">En préparation</h2><span class="n num">{{ inProgress().length }}</span></div>
+            <div class="kcol-body">
+              @for (order of inProgress(); track order.id) {
+                <ng-container *ngTemplateOutlet="ticket; context: {$implicit: order}" />
+              } @empty { <p class="kempty">Aucune commande</p> }
+            </div>
+          </section>
+          <section class="kcol" data-s="served" aria-labelledby="kh-s">
+            <div class="kcol-head"><span class="shape" aria-hidden="true"></span><h2 id="kh-s">Servies récemment</h2><span class="n num">{{ ready().length }}</span></div>
+            <div class="kcol-body">
+              @for (order of ready(); track order.id) {
+                <ng-container *ngTemplateOutlet="ticket; context: {$implicit: order}" />
+              } @empty { <p class="kempty">Aucune commande</p> }
+              @if (hiddenServed()) { <p class="kempty">+ {{ hiddenServed() }} plus anciennes</p> }
+            </div>
+          </section>
+        </div>
+
+        <div class="kds-legend">
+          <span>Chrono depuis la prise de commande</span>
+          <span>Attention après <b>{{ warnMin }} min</b> : fond ambré</span>
+          <span>Retard après <b>{{ lateMin }} min</b> : bloc rouge et icône</span>
+        </div>
+      </div>
+
+      <ng-template #ticket let-order>
+        @let a = order.status === 'served' ? '' : age(order);
+        <article class="ticket" [class.late]="a === 'late'" [class.done]="order.status === 'served'"
+          [attr.aria-label]="'Table ' + order.tableNumber + (a === 'late' ? ', en retard' : '')">
+          <div class="t-head">
+            <span class="t-table">T{{ order.tableNumber }}</span>
+            <span class="t-who">#{{ order.id.slice(-4).toUpperCase() }}@if (waiterName(order.waiterId)) {<br />{{ waiterName(order.waiterId) }}}</span>
+            @if (order.status === 'served') {
+              <span class="t-time num">{{ order.updatedAt | date: 'HH:mm' }}</span>
+            } @else {
+              <span class="t-timer num" [class.warn]="a === 'warn'" [class.late]="a === 'late'">
+                @if (a === 'late') {
+                  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                } @else {
+                  <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                }
+                {{ clock(elapsedMs(order)) }}
+              </span>
+            }
+          </div>
+          <ul class="t-items">
+            @for (it of order.items; track $index) {
+              <li>
+                <span class="q num">{{ it.quantity }}×</span>
+                <span>{{ menuItemName(it.menuItemId) }}</span>
+                @for (c of it.constraints; track $index) {
+                  <span class="t-mod">
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                    {{ c }}
+                  </span>
+                }
+              </li>
+            }
+          </ul>
+          @if (order.status === 'pending') {
+            <div class="t-foot">
+              <button type="button" class="t-act go" (click)="advance(order, 'in_preparation')">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+                Commencer
+              </button>
+            </div>
+          } @else if (order.status === 'in_preparation') {
+            <div class="t-foot">
+              <button type="button" class="t-act done" (click)="advance(order, 'served')">
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                Marquer servie
+              </button>
+            </div>
+          }
+        </article>
+      </ng-template>
+    }
+
+    <!-- ======================================================= RESPONSABLE -->
+    @case ('manager') {
+      <div class="kpis">
+        <div class="kpi"><span class="kpi-label">En cours</span><span class="kpi-value num">{{ countActive() }}</span><span class="kpi-mark prep" aria-hidden="true"></span></div>
+        <div class="kpi"><span class="kpi-label">Servies</span><span class="kpi-value num">{{ countServed() }}</span><span class="kpi-mark served" aria-hidden="true"></span></div>
+        <div class="kpi"><span class="kpi-label">Annulées</span><span class="kpi-value num">{{ countCancelled() }}</span><span class="kpi-mark cancelled" aria-hidden="true"></span></div>
+      </div>
+
+      <div class="boards">
+        @for (group of tableGroups(); track group.tableNumber) {
+          <section class="board card" [attr.aria-label]="'Table ' + group.tableNumber">
+            <div class="board-head">
+              <b class="tnum">Table {{ group.tableNumber }}</b>
+              <span class="muted">{{ group.orders.length }} commande{{ group.orders.length > 1 ? 's' : '' }}</span>
+            </div>
+            @for (order of group.orders; track order.id) {
+              <div class="border">
+                <div class="border-head">
+                  <span class="pill" [style.color]="statusMeta[order.status].color" [style.background]="statusMeta[order.status].bg">{{ statusMeta[order.status].label }}</span>
+                  <span class="muted num">{{ order.createdAt | date: timeFormat(order) }}</span>
+                </div>
+                <app-order-photo-carousel [items]="order.items" [menu]="menu()" size="row" />
+                @if (orderConstraints(order).length) {
+                  <p class="mods">
+                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                    {{ orderConstraints(order).join(' · ') }}
+                  </p>
+                }
+                <div class="border-foot">
+                  <b class="num">{{ orderTotal(order) | number: '1.2-2' }} €</b>
+                  @if (order.status === 'pending' || order.status === 'in_preparation') {
+                    <div class="border-actions">
+                      @if (order.status === 'pending') {
+                        <button type="button" class="btn sm" (click)="advance(order, 'in_preparation')">Commencer</button>
+                      } @else {
+                        <button type="button" class="btn sm" (click)="advance(order, 'served')">Marquer servie</button>
+                      }
+                      <button type="button" class="btn sm danger" [class.danger-solid]="confirmingCancel() === order.id" (click)="cancel(order)">
+                        {{ confirmingCancel() === order.id ? 'Confirmer ?' : 'Annuler' }}
+                      </button>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+          </section>
+        } @empty {
+          <p class="empty">Aucune commande pour l'instant.</p>
+        }
+      </div>
+    }
+  }
 
   <app-performance-panel [open]="perfOpen()" (closeRequested)="perfOpen.set(false)" />
-</div>
+</app-shell>

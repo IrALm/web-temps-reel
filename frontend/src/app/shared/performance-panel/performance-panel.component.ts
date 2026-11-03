@@ -1,8 +1,10 @@
 import {Component, inject, input, output} from '@angular/core';
 import {NetworkMonitorService} from '../../core/services/network-monitor.service';
+import {ModeSelectorComponent} from '../mode-selector/mode-selector.component';
 
 @Component({
   selector: 'app-performance-panel',
+  imports: [ModeSelectorComponent],
   templateUrl: './performance-panel.component.html',
   styleUrl: './performance-panel.component.css',
 })

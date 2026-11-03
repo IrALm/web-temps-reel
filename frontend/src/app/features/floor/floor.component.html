@@ -1,85 +1,88 @@
-<div class="floor-page">
-  <header class="topbar">
-    <a routerLink="/orders" class="brand" aria-label="Retour au tableau de commandes">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8a2 2 0 0 0 2 2v10"/><path d="M6 2v6M10 2v6"/><path d="M17 2c-1.7 0-3 1.9-3 4.5S15.3 11 17 11v11"/></svg>
-      <span>RestoCommande</span>
-    </a>
-    <span class="role-pill">Salle en direct</span>
+<app-shell title="Salle en direct" [flush]="true">
+  <span shell-actions class="sync" [attr.data-state]="state.connection()" role="status">
+    <span class="sync-dot" aria-hidden="true"></span>
+    {{ state.connection() === 'live' ? 'Synchronisé' : state.connection() === 'reconnecting' ? 'Reconnexion…' : 'Connexion…' }}
+  </span>
 
-    <nav class="links">
-      <a routerLink="/orders">Commandes</a>
-      <a routerLink="/chat">Chat</a>
-    </nav>
+  <div class="floor-page">
+    <div class="floor-top">
+      <section class="stats" aria-label="État de la salle">
+        <span class="stat"><b class="num">{{ stats().occupied }}</b> occupées</span>
+        <span class="stat"><b class="num">{{ stats().free }}</b> libres</span>
+        <span class="stat"><b class="num">{{ stats().reserved }}</b> réservées</span>
+        <span class="stat"><b class="num">{{ stats().guests }}</b> / {{ stats().seats }} clients</span>
+        <span class="stat"><b class="num">{{ stats().activeOrders }}</b> commandes en cours</span>
+      </section>
 
-    <div class="spacer"></div>
+      @if (zones().length > 1) {
+        <div class="seg zones" role="group" aria-label="Zone cadrée par la caméra">
+          <button type="button" [attr.aria-pressed]="activeZone() === null" (click)="selectZone(null)">Toute la salle</button>
+          @for (z of zones(); track z) {
+            <button type="button" [attr.aria-pressed]="activeZone() === z" (click)="selectZone(z)">{{ zoneLabels[z] ?? z }}</button>
+          }
+        </div>
+      }
+    </div>
 
-    <span class="sync" [attr.data-state]="state.connection()" role="status">
-      <span class="sync-dot"></span>
-      {{ state.connection() === 'live' ? 'Synchronisé' : state.connection() === 'reconnecting' ? 'Reconnexion…' : 'Connexion…' }}
-    </span>
-    <span class="user">{{ auth.user()?.name }}</span>
-  </header>
+    <div class="stage">
+      <div #sceneHost class="scene-host" [class.ready]="state.loaded()"></div>
 
-  <section class="kpis" aria-label="Tableau de bord de la salle">
-    <div class="kpi"><span class="kpi-label">Tables</span><span class="kpi-value">{{ stats().total }}</span></div>
-    <div class="kpi occupied"><span class="kpi-label">Occupées</span><span class="kpi-value">{{ stats().occupied }}</span></div>
-    <div class="kpi free"><span class="kpi-label">Libres</span><span class="kpi-value">{{ stats().free }}</span></div>
-    <div class="kpi reserved"><span class="kpi-label">Réservées</span><span class="kpi-value">{{ stats().reserved }}</span></div>
-    <div class="kpi"><span class="kpi-label">Clients présents</span><span class="kpi-value">{{ stats().guests }}<small> / {{ stats().seats }}</small></span></div>
-    <div class="kpi orders"><span class="kpi-label">Commandes en cours</span><span class="kpi-value">{{ stats().activeOrders }}</span></div>
-  </section>
+      @if (webglError()) {
+        <div class="scene-message">
+          La 3D n'est pas disponible sur cet appareil (WebGL désactivé). Les tables restent accessibles avec la liste ci-dessous.
+        </div>
+      } @else if (!state.loaded()) {
+        <div class="scene-message"><span class="spinner"></span> Chargement de la salle…</div>
+      }
 
-  <div class="stage">
-    <div #sceneHost class="scene-host" [class.ready]="state.loaded()"></div>
-
-    @if (webglError()) {
-      <div class="scene-message">
-        La 3D n'est pas disponible sur cet appareil (WebGL désactivé). Les tables restent accessibles avec la liste ci-dessous.
+      <div class="legend" aria-hidden="true">
+        <span><i class="sw free"></i>Libre</span>
+        <span><i class="sw occupied"></i>Occupée</span>
+        <span><i class="sw reserved"></i>Réservée</span>
       </div>
-    } @else if (!state.loaded()) {
-      <div class="scene-message"><span class="spinner"></span> Chargement de la salle…</div>
-    }
 
-    <div class="legend" aria-hidden="true">
-      <span><i class="dot free"></i>Libre</span>
-      <span><i class="dot occupied"></i>Occupée</span>
-      <span><i class="dot reserved"></i>Réservée</span>
-    </div>
-
-    <div class="view-tools">
-      <button type="button" (click)="resetView()" title="Vue d'ensemble">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-        Vue d'ensemble
-      </button>
-      <span class="hint">Glisser : tourner · Molette : zoomer · Clic droit : déplacer</span>
-    </div>
-
-    <!-- Accès clavier et mobile : chaque table est aussi un bouton. -->
-    <nav class="table-chips" aria-label="Tables">
-      @for (t of state.tables(); track t.number) {
-        <button
-          type="button"
-          class="chip"
-          [attr.data-status]="t.status"
-          [class.active]="selected() === t.number"
-          [attr.aria-pressed]="selected() === t.number"
-          [attr.aria-label]="'Table ' + t.number + ', ' + statusLabels[t.status] + ', ' + guestsLabel(t)"
-          (click)="select(t.number)"
-        >
-          <span class="chip-num">{{ t.number }}</span>
-          <span class="chip-meta">{{ guestsLabel(t) }}</span>
+      <div class="view-tools">
+        <button type="button" class="btn sm" (click)="resetView()">
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Vue d'ensemble
         </button>
+        <span class="hint">Glisser : tourner · Molette : zoomer · Clic droit : déplacer</span>
+      </div>
+
+      @if (selectedTable(); as table) {
+        <app-table-panel
+          [table]="table"
+          [orders]="selectedOrders()"
+          [menu]="menu()"
+          [waiterNames]="waiterNames()"
+          (closed)="select(null)"
+        />
+      }
+    </div>
+
+    <!-- Accès clavier, lecteur d'écran et petits écrans : chaque table est aussi un bouton. -->
+    <nav class="tlist" aria-label="Liste des tables">
+      @for (g of tableGroups(); track g.zone) {
+        <div class="tgroup" [class.dim]="activeZone() !== null && activeZone() !== g.zone">
+          <span class="tgroup-l">{{ zoneLabels[g.zone] ?? g.zone }}</span>
+          <div class="trow">
+            @for (t of g.tables; track t.number) {
+              <button
+                type="button"
+                class="chip"
+                [attr.data-status]="t.status"
+                [attr.aria-pressed]="selected() === t.number"
+                [attr.aria-label]="'Table ' + t.number + ', ' + statusLabels[t.status] + ', ' + guestsLabel(t) + (hasActiveOrders(t) ? ', commande en cours' : '')"
+                (click)="pickFromList(t)"
+              >
+                <b>{{ t.number }}</b>
+                <span class="num">{{ guestsLabel(t) }}</span>
+                @if (hasActiveOrders(t)) { <span class="flag" aria-hidden="true"></span> }
+              </button>
+            }
+          </div>
+        </div>
       }
     </nav>
-
-    @if (selectedTable(); as table) {
-      <app-table-panel
-        [table]="table"
-        [orders]="selectedOrders()"
-        [menu]="menu()"
-        [waiterNames]="waiterNames()"
-        (closed)="select(null)"
-      />
-    }
   </div>
-</div>
+</app-shell>

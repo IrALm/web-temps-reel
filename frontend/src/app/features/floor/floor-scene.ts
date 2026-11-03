@@ -21,12 +21,22 @@ export type TableVisual = {
 export type FloorSceneOptions = {
   onSelect: (table: number | null) => void;
   reducedMotion: boolean;
+  /** Thème de l'interface au démarrage (fond et sol de la scène). */
+  dark?: boolean;
 };
 
+// Mêmes repères que l'interface : libre neutre, occupée = accent, réservée = ambre.
 const STATUS_COLORS: Record<TableStatus, number> = {
-  free: 0x3f9a62,
-  occupied: 0xd0662f,
-  reserved: 0x4a74c9,
+  free: 0x7d8798,
+  occupied: 0x3563b0,
+  reserved: 0xc28a2c,
+};
+// Surbrillance neutre : un bleu se mélangerait au bois et virerait au rose.
+const SELECT_GLOW = 0x9aa6b8;
+/** Fond, brouillard et sol hors salle, selon le thème de l'interface. */
+const BACKDROP = {
+  light: {sky: 0xeef0f4, ground: 0xe1e4ea},
+  dark: {sky: 0x1b1e24, ground: 0x2a2e36},
 };
 const SHIRT_COLORS = [0x3e5c76, 0x8a5a83, 0xc06c3e, 0x4f7d5c, 0xa0484a, 0xd1a54a, 0x5a6b9e, 0x6d4c41];
 const SKIN_COLORS = [0xf1c9a5, 0xd9a47c, 0xa8714f, 0x7a4b31];
@@ -85,6 +95,7 @@ export class FloorScene {
   private readonly pointer = new THREE.Vector2();
   private readonly resizeObserver: ResizeObserver;
   private readonly tables = new Map<number, TableEntry>();
+  private readonly groundMaterial = new THREE.MeshStandardMaterial({color: BACKDROP.light.ground, roughness: 1});
   private readonly waiters: Waiter[] = [];
   private readonly geometries = new Map<string, THREE.BufferGeometry>();
   private readonly materials = new Map<string, THREE.Material>();
@@ -123,8 +134,9 @@ export class FloorScene {
     this.labelRenderer.domElement.className = 'floor-labels';
     host.appendChild(this.labelRenderer.domElement);
 
-    this.scene.background = new THREE.Color(0xf1e9df);
-    this.scene.fog = new THREE.Fog(0xf1e9df, 38, 70);
+    this.scene.background = new THREE.Color(BACKDROP.light.sky);
+    this.scene.fog = new THREE.Fog(BACKDROP.light.sky, 38, 70);
+    this.setTheme(options.dark ?? false);
 
     this.camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 200);
     this.camera.position.set(0, 19, 19);
@@ -185,6 +197,32 @@ export class FloorScene {
   /** Vue d'ensemble de la salle. */
   resetView(): void {
     this.flyTo(new THREE.Vector3(0, 19, 19), new THREE.Vector3(0, 0, 0));
+  }
+
+  /** Cadre serré sur une zone (salle, terrasse, bar…) ; `null` : vue d'ensemble. */
+  focusZone(zone: string | null): void {
+    const inZone = [...this.tables.values()].filter((t) => t.data.zone === zone);
+    if (zone === null || inZone.length === 0) {
+      this.resetView();
+      return;
+    }
+    const box = new THREE.Box3();
+    for (const t of inZone) box.expandByPoint(new THREE.Vector3(t.data.x, 0, t.data.z));
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    // Distance qui fait tenir la zone dans le champ, avec une marge pour les chaises.
+    const extent = Math.max(size.x / this.camera.aspect, size.z, 2) + 3;
+    const distance = THREE.MathUtils.clamp(extent * 1.15, this.controls.minDistance, 22);
+    const offset = new THREE.Vector3(0, 0.82, 0.58).normalize().multiplyScalar(distance);
+    this.flyTo(center.clone().add(offset), center);
+  }
+
+  /** Accorde le décor (fond, brouillard, sol extérieur) au thème clair ou sombre. */
+  setTheme(dark: boolean): void {
+    const c = dark ? BACKDROP.dark : BACKDROP.light;
+    (this.scene.background as THREE.Color).setHex(c.sky);
+    this.scene.fog?.color.setHex(c.sky);
+    this.groundMaterial.color.setHex(c.ground);
   }
 
   /**
@@ -525,7 +563,7 @@ export class FloorScene {
   private refreshHighlight(entry: TableEntry): void {
     const selected = entry.data.number === this.selected;
     const hovered = entry.data.number === this.hovered;
-    entry.topMaterial.emissive.setHex(selected ? 0xd0662f : hovered ? 0x6b4a2a : 0x000000);
+    entry.topMaterial.emissive.setHex(selected ? SELECT_GLOW : hovered ? 0x6b4a2a : 0x000000);
     entry.topMaterial.emissiveIntensity = selected ? 0.35 : hovered ? 0.25 : 0;
     if (!selected) {
       entry.ring.scale.set(1, 1, 1);
@@ -680,7 +718,7 @@ export class FloorScene {
     terrace.position.set(0, -0.005, ROOM.terraceZ + terraceDepth / 2);
     terrace.receiveShadow = true;
 
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshStandardMaterial({color: 0xe7ddd0, roughness: 1}));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), this.groundMaterial);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.02;
     ground.receiveShadow = true;
