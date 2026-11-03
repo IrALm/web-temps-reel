@@ -40,7 +40,7 @@ export class RealtimeOrdersService {
   private readonly ordersApi = inject(OrdersApiService);
   private readonly authService = inject(AuthService);
 
-  readonly mode = signal<RealtimeMode>('polling');
+  readonly mode = signal<RealtimeMode>('websocket');
   readonly orders = signal<OrderWithId[]>([]);
 
   private cursor = 0;

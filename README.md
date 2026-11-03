@@ -20,13 +20,15 @@ Pour arrêter : `docker compose down`. Pour repartir d'une base vide : `docker c
 
 ## Comptes de démonstration
 
-Mot de passe pour tous les comptes : `password123`
+Ces comptes de test sont créés automatiquement au démarrage par [`backend/prisma/seed.js`](backend/prisma/seed.js).
 
-| Nom | Rôle | Peut faire |
-|---|---|---|
-| `Bob Waiter` | Serveur | Créer des commandes |
-| `Chloe Cook` | Cuisine | Faire avancer le statut (à préparer → en préparation → servie) |
-| `Alice Manager` | Responsable | Tout, y compris annuler une commande |
+| Nom (identifiant) | Mot de passe | Rôle | Peut faire |
+|---|---|---|---|
+| `Bob Waiter` | `password123` | Serveur | Créer des commandes |
+| `Chloe Cook` | `password123` | Cuisine | Faire avancer le statut (à préparer → en préparation → servie) |
+| `Alice Manager` | `password123` | Responsable | Voir toutes les tables et annuler une commande |
+
+Le mécanisme temps réel actif au lancement est le **WebSocket natif**. Le sélecteur de mode permet d'en changer.
 
 Pour voir le temps réel, ouvrez deux navigateurs (ou une fenêtre privée) et connectez-vous avec deux rôles différents.
 
@@ -71,10 +73,11 @@ docker compose -f docker-compose.yml up -d --build
 
 Le **[dossier technique](docs/DOSSIER.md)** explique le reste en détail :
 
-- le besoin, les acteurs et les exigences ;
-- l'architecture et le reverse proxy ;
+- le besoin client et les exigences ;
+- les fonctionnalités par rôle ;
+- l'architecture et le modèle de données ;
 - le cycle de vie d'une commande ;
-- chaque mécanisme temps réel : principe, classes, diagrammes, avantages et limites ;
-- le tableau comparatif, les salles, les rôles et les autorisations ;
-- le catalogue des événements et des endpoints ;
-- la sécurité, les tests réalisés et les limites connues.
+- chaque mécanisme temps réel : fonctionnement, fichiers, diagramme de séquence, avantages et inconvénients ;
+- le chat, les salles Socket.IO et les autorisations ;
+- le catalogue des événements, des commandes et des endpoints ;
+- l'authentification, la validation et le déploiement Docker.

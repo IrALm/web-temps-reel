@@ -1,158 +1,158 @@
-# RestoCommande Dossier technique
+# RestoCommande — Dossier technique
 
-**Présenté par : Moise AGANZE LWABOSHI** 
-
----
-
-**Objectif du projet :** Illustre les 5 mécanismes de communication temps réel (Polling, Long polling, SSE, WebSocket natif, Socket.IO), implémentés côte à côte et sélectionnables en direct depuis l'interface.
+**Présenté par : Moise AGANZE LWABOSHI**
 
 ---
+
+RestoCommande est un tableau de commandes partagé en temps réel entre le serveur, la cuisine et le responsable d'un restaurant, avec un chat d'équipe. Les mises à jour des commandes peuvent être reçues par 5 mécanismes différents (Polling, Long polling, SSE, WebSocket natif, Socket.IO), sélectionnables en direct depuis l'interface.
 
 ## Sommaire
 
-1. [Besoin client et reformulation](#1-besoin-client-et-reformulation)
-2. [Acteurs et parcours utilisateurs](#2-acteurs-et-parcours-utilisateurs)
-3. [Exigences fonctionnelles et non fonctionnelles](#3-exigences-fonctionnelles-et-non-fonctionnelles)
-4. [Architecture retenue et sa justification](#4-architecture-retenue-et-sa-justification)
-   - [4.1 Déploiement production — reverse proxy](#41-déploiement-production--reverse-proxy)
+1. [Besoin client et exigences](#1-besoin-client-et-exigences)
+2. [Fonctionnalités et rôles](#2-fonctionnalités-et-rôles)
+3. [Architecture](#3-architecture)
+4. [Modèle de données](#4-modèle-de-données)
 5. [Cycle de vie d'une commande](#5-cycle-de-vie-dune-commande)
-6. [Les 5 mécanismes temps réel — détail, classes, diagrammes, performance](#6-les-5-mécanismes-temps-réel)
-   - [6.1 Polling](#61-polling)
-   - [6.2 Long polling](#62-long-polling)
-   - [6.3 Server-Sent Events (SSE)](#63-server-sent-events-sse)
-   - [6.4 WebSocket natif](#64-websocket-natif)
-   - [6.5 Socket.IO](#65-socketio)
-7. [Tableau comparatif de synthèse](#7-tableau-comparatif-de-synthèse)
-8. [Salles, rôles et autorisations](#8-salles-rôles-et-autorisations)
-9. [Catalogue des événements et des commandes](#9-catalogue-des-événements-et-des-commandes)
-10. [Sécurité et fiabilité](#10-sécurité-et-fiabilité)
-11. [Preuves de tests multi-clients, déconnexion et isolation](#11-preuves-de-tests-multi-clients-déconnexion-et-isolation)
-12. [Limites de la solution et améliorations possibles](#12-limites-de-la-solution-et-améliorations-possibles)
-13. [Sources officielles](#13-sources-officielles)
+6. [Les 5 mécanismes temps réel](#6-les-5-mécanismes-temps-réel)
+7. [Chat](#7-chat)
+8. [Salles Socket.IO et autorisations](#8-salles-socketio-et-autorisations)
+9. [Événements, commandes et endpoints](#9-événements-commandes-et-endpoints)
+10. [Authentification et validation](#10-authentification-et-validation)
+11. [Déploiement Docker](#11-déploiement-docker)
 
 ---
 
-## 1. Besoin client et reformulation
+## 1. Besoin client et exigences
 
-Un restaurant a besoin d'un tableau de commandes partagé entre trois postes qui ne travaillent jamais au même endroit ni sur le même rythme :
+### 1.1 Besoin client
 
-- **le serveur**, en salle, qui prend les commandes ;
-- **la cuisine**, qui doit voir apparaître une commande validée sans avoir à rafraîchir quoi que ce soit ;
-- **le responsable**, qui supervise l'ensemble du service et peut intervenir (annulation).
+Un restaurant a besoin d'un tableau de commandes partagé entre trois postes, qui ne travaillent ni au même endroit ni au même rythme :
 
-Ces trois postes doivent voir les mêmes commandes évoluer **en temps réel**, sans recharger la page, et pouvoir échanger des messages courts (allergie signalée, retard en cuisine, etc.) via un chat d'équipe. Le besoin n'est pas seulement fonctionnel : c'est aussi un besoin **pédagogique** — comparer concrètement, sur la même application, plusieurs façons d'obtenir ce temps réel, avec leurs coûts et leurs limites respectifs.
+- **le serveur**, en salle, prend les commandes ;
+- **la cuisine** doit voir apparaître chaque nouvelle commande sans rafraîchir la page ;
+- **le responsable** supervise tout le service et peut intervenir, par exemple pour annuler une commande.
 
-## 2. Acteurs et parcours utilisateurs
+Les trois postes doivent voir les mêmes commandes évoluer **en temps réel**, sans recharger la page. Ils doivent aussi pouvoir échanger des messages courts (allergie signalée, retard en cuisine…) dans un chat d'équipe.
 
-| Acteur | Rôle technique | Peut faire |
+Le besoin est aussi **pédagogique** : comparer concrètement, dans une même application, plusieurs façons d'obtenir ce temps réel, avec leurs coûts et leurs limites.
+
+### 1.2 Exigences fonctionnelles
+
+- Créer, lister, faire évoluer et annuler une commande, en contrôlant les transitions de statut et les droits de chaque rôle.
+- Recevoir les nouvelles commandes et les changements de statut sans recharger la page.
+- Disposer d'un chat général et d'un fil par commande, avec l'historique des messages.
+- Choisir en direct le mécanisme qui reçoit les mises à jour : Polling, Long polling, SSE, WebSocket natif ou Socket.IO.
+- Observer en direct les requêtes et les événements de chaque mécanisme dans un panneau de performance.
+
+### 1.3 Exigences non fonctionnelles
+
+- Le serveur fait **autorité** sur les données : un client ne modifie jamais directement l'état partagé. Il demande une transition, que le serveur valide.
+- L'identité d'un utilisateur ne vient jamais du contenu d'un message envoyé par le client : le serveur la résout toujours lui-même.
+- Le client traite les événements de façon idempotente : recevoir deux fois le même événement n'a pas d'effet.
+- Une modification concurrente est détectée et refusée, au lieu d'écraser silencieusement celle d'un autre client.
+- Après une coupure réseau, les événements manqués sont rattrapés, pour les mécanismes qui le permettent.
+
+## 2. Fonctionnalités et rôles
+
+| Rôle | Compte de démo | Écran ([orders-board.component.html](../frontend/src/app/features/orders/orders-board.component.html)) |
 |---|---|---|
-| Serveur | `waiter` | Créer une commande pour une table, voir ses commandes, envoyer des messages |
-| Cuisine | `cook` | Voir les commandes à préparer, faire avancer leur statut (`pending → in_preparation → served`) |
-| Responsable | `manager` | Voir toutes les commandes, **annuler** une commande, accéder à tous les canaux de chat |
+| `waiter` | Bob Waiter | Formulaire de commande (n° de table, quantités par plat, contraintes du type « sans oignon ») + liste de ses propres commandes |
+| `cook` | Chloe Cook | Colonnes « À préparer » / « En préparation » / « Servies », avec les boutons pour faire avancer le statut |
+| `manager` | Alice Manager | Une carte par table, compteurs (en cours / servies / annulées), bouton « Annuler » sur les commandes non terminées |
 
-Parcours type : le serveur se connecte ([login.component.ts](../frontend/src/app/features/login/login.component.ts)), saisit une commande pour la table 7 ([orders-board.component.ts](../frontend/src/app/features/orders/orders-board.component.ts)) → la cuisine la voit apparaître dans la colonne « À préparer » sans action de sa part → le serveur voit le statut passer à « En préparation » puis « Servie » → en cas de souci, le responsable annule ; tout le monde peut échanger sur le canal général ou un canal lié à une commande ([chat.component.ts](../frontend/src/app/features/chat/chat.component.ts)).
+Le mot de passe des comptes est `password123`. Les comptes et le menu sont créés par [seed.js](../backend/prisma/seed.js).
 
-## 3. Exigences fonctionnelles et non fonctionnelles
+Fonctionnalités communes à tous les rôles :
+- **sélecteur de mode** ([mode-selector.component.ts](../frontend/src/app/shared/mode-selector/mode-selector.component.ts)) pour choisir le mécanisme qui reçoit les mises à jour (WebSocket natif par défaut) ;
+- **panneau de performance** ([performance-panel.component.ts](../frontend/src/app/shared/performance-panel/performance-panel.component.ts)), qui liste chaque requête, événement ou changement d'état de connexion, avec sa latence ;
+- **carrousel de photos** des plats sur chaque commande ([order-photo-carousel.component.ts](../frontend/src/app/shared/order-photo-carousel/order-photo-carousel.component.ts)) ;
+- **chat d'équipe** (page `/chat`), voir [§7](#7-chat).
 
-**Fonctionnelles**
-- Créer, lister, faire évoluer et annuler une commande, avec contrôle des transitions et des rôles.
-- Recevoir les nouvelles commandes et changements de statut sans rechargement.
-- Chat général + fil par commande, avec historique.
-- Choisir explicitement, en direct, le mécanisme de réception des mises à jour (Polling / Long polling / SSE / WebSocket / Socket.IO).
-- Observer en direct les requêtes/événements de chaque mécanisme (panneau de performance).
+Les routes `/orders` et `/chat` sont protégées par [auth.guard.ts](../frontend/src/app/core/guards/auth.guard.ts) : sans session, l'utilisateur est redirigé vers `/login`.
 
-**Non fonctionnelles**
-- Le serveur reste l'**autorité** sur les données : aucun client ne modifie l'état partagé directement, il demande une transition que le serveur valide ([order.service.ts](../backend/src/order/order.service.ts)).
-- L'identité d'un utilisateur ne provient jamais du contenu d'un message client, toujours d'une résolution côté serveur.
-- Traitement idempotent des événements côté client (rejouer un événement déjà connu n'a pas d'effet).
-- Reprise automatique après coupure réseau pour les mécanismes qui le permettent nativement (SSE, WebSocket, Socket.IO).
+## 3. Architecture
 
-## 4. Architecture retenue et sa justification
+Le projet est un monorepo npm (workspaces) :
 
-Principe directeur : **séparer le cœur métier du transport**. Un seul service écrit les données et publie les événements ; tous les mécanismes temps réel ne font qu'écouter ou rejouer ce flux — jamais l'inverse. Ça évite de dupliquer la logique métier cinq fois (une par mécanisme) et ça garantit que peu importe le mode choisi côté client, le comportement métier (transitions, autorisations) est rigoureusement identique.
+| Dossier | Contenu |
+|---|---|
+| [backend/](../backend) | API NestJS 12, Prisma, `ws`, Socket.IO |
+| [frontend/](../frontend) | Angular 21 (signals, composants standalone) |
+| [shared/](../shared/src) | Schémas Zod et types utilisés par le backend et le frontend |
+| [proxy/](../proxy) | Reverse proxy nginx |
+
+Principe : **un seul point d'écriture des événements, plusieurs transports qui l'écoutent.**
 
 ```mermaid
 flowchart LR
     subgraph Client["Client Angular"]
         UI["OrdersBoardComponent /\nChatComponent"]
-        Strat["RealtimeOrdersService\n(5 stratégies)"]
-        Mon["NetworkMonitorService\n(panneau de performance)"]
+        Api["OrdersApiService\n(mutations REST)"]
+        Strat["RealtimeOrdersService\n(5 stratégies de réception)"]
+        Mon["NetworkMonitorService"]
+        UI --> Api
         UI --> Strat
         Strat --> Mon
     end
 
     subgraph Server["Serveur NestJS"]
         RestCtrl["OrdersController"]
-        SioGw["RealtimeGateway (Socket.IO)"]
         Svc["OrderService / ChatService"]
         Log["EventLogService"]
-        Emitter(["EventEmitter2 (bus interne)"])
-        DB[("PostgreSQL via Prisma\ntable Event = journal append-only")]
+        Emitter(["EventEmitter2"])
+        DB[("PostgreSQL\ntable Event")]
 
         RestCtrl --> Svc
-        SioGw --> Svc
         Svc --> Log
         Log --> DB
         Log --> Emitter
-        Emitter --> LP["OrderUpdatesService\n(long polling)"]
+        Emitter --> LP["OrderUpdatesService"]
         Emitter --> Sse["OrderSseService"]
-        Emitter --> Ws["OrderWsGateway / ChatWsGateway"]
-        Emitter --> SioGw
+        Emitter --> Ws["OrderWsGateway"]
+        Emitter --> SioGw["RealtimeGateway"]
     end
 
-    Strat -- "POST / PATCH (mutations, toujours REST)" --> RestCtrl
-    Strat -- "GET /orders (polling)" --> RestCtrl
-    LP -. "push" .-> Strat
+    Api -- "POST / PATCH" --> RestCtrl
+    Strat -- "GET /api/orders" --> RestCtrl
+    LP -. "réponse" .-> Strat
     Sse -. "push" .-> Strat
     Ws -. "push" .-> Strat
     SioGw -. "push" .-> Strat
 ```
 
-**Pourquoi ce découpage ?**
-- `EventLogService` ([event-log.service.ts](../backend/src/events/event-log.service.ts)) est le **seul** point d'écriture d'un événement : il persiste une ligne dans la table `Event` (id auto-incrémenté = curseur stable pour le rattrapage) *et* publie sur `EventEmitter2` (push immédiat). Chaque transport (`OrderSseService`, `OrderWsGateway`, `RealtimeGateway`, `OrderUpdatesService`) n'a qu'à s'abonner à ce bus — il n'écrit jamais de logique métier lui-même.
-- Les **mutations** (créer une commande, changer son statut) passent toujours par REST, quel que soit le mode de réception choisi côté client. Seule la façon de RECEVOIR les mises à jour change. Ça simplifie radicalement le frontend : un seul `OrdersApiService` pour écrire, cinq stratégies interchangeables pour lire.
-- PostgreSQL + Prisma pour la persistance (contrainte du projet), avec la table `Event` comme journal d'événements séparé des tables métier (`Order`, `ChatMessage`) — la commande reste un objet métier propre, l'historique d'événements est une préoccupation à part qui sert uniquement au temps réel (rattrapage, replay).
-- Zod ([shared/](../shared/src)) comme contrat unique partagé entre backend et frontend : mêmes schémas validés des deux côtés, un seul endroit où faire évoluer la forme d'un événement.
+- [event-log.service.ts](../backend/src/events/event-log.service.ts) — `EventLogService.publish()` est appelé par `OrderService` et `ChatService` après chaque écriture métier. Il insère une ligne dans la table `Event` (son `id` auto-incrémenté sert de curseur de rattrapage), puis émet la même enveloppe `{...payload, eventId, createdAt}` sur `EventEmitter2`.
+- Les transports (`OrderUpdatesService`, `OrderSseService`, `OrderWsGateway`, `ChatWsGateway`, `RealtimeGateway`) ne contiennent aucune logique métier : ils lisent la table `Event` pour le rattrapage et écoutent `EventEmitter2` pour le direct.
+- Côté frontend, les **mutations passent toujours par REST** ([orders-api.service.ts](../frontend/src/app/core/services/orders-api.service.ts)), quel que soit le mode choisi. Seule la réception change.
 
-### 4.1 Déploiement production — reverse proxy
+## 4. Modèle de données
 
-En production ([docker-compose.yml](../docker-compose.yml)), seul un conteneur nginx dédié ([proxy/nginx.conf](../proxy/nginx.conf)) est exposé à l'extérieur (port 80) ; `frontend`, `backend` et `postgres` ne publient plus aucun port sur l'hôte, uniquement joignables entre eux via le réseau Docker interne.
+Défini dans [schema.prisma](../backend/prisma/schema.prisma) :
 
-```mermaid
-flowchart LR
-    Internet(["Client (navigateur)"]) -->|"port 80"| Proxy["nginx (proxy)"]
+| Modèle | Champs principaux |
+|---|---|
+| `User` | `name`, `password` (hash bcrypt), `role` (`manager` / `waiter` / `cook`) |
+| `MenuItem` | `name`, `price`, `category`, `imageUrl` |
+| `Order` | `tableNumber`, `waiterId`, `status`, `createdAt`, `updatedAt` |
+| `OrderItem` | `orderId`, `menuItemId`, `quantity`, `constraints[]` |
+| `ChatMessage` | `channelId`, `authorId`, `content` |
+| `Event` | `id` (autoincrement), `type`, `payload` (JSON), `createdAt` |
 
-    subgraph Interne["Réseau Docker interne — aucun port publié sur l'hôte"]
-        Proxy -->|"/ (SPA)"| Frontend["frontend:80\n(nginx + fichiers Angular)"]
-        Proxy -->|"/api/*"| Backend["backend:3000\n(NestJS)"]
-        Proxy -->|"/ws/*"| Backend
-        Proxy -->|"/socket.io/*"| Backend
-        Backend --> DB[("postgres:5432")]
-    end
-```
-
-Tout transite par une seule origine (même hôte, même port), ce qui règle au passage le CORS et simplifie la configuration WebSocket. Deux conséquences concrètes côté code :
-- **Backend** : `app.setGlobalPrefix('api')` ([main.ts](../backend/src/main.ts)) — évite la collision entre la route Angular `/orders` et l'endpoint REST `GET /orders` sur la même origine.
-- **Frontend** : [config.ts](../frontend/src/app/core/config.ts) utilise des chemins relatifs (`/api`) plutôt qu'une URL absolue, et calcule les URL WebSocket/Socket.IO à partir de `window.location` au moment de la connexion (jamais à l'import du module, pour rester compatible SSR).
-
-Le flux SSE (`/api/orders/stream`) a sa propre `location` nginx avec `proxy_buffering off` et un `proxy_read_timeout` long — sans ça, nginx retiendrait les événements en tampon au lieu de les transmettre immédiatement, et couperait la connexion au bout du timeout par défaut (60 s).
+Les photos du menu sont des fichiers locaux servis depuis [frontend/public/menu/](../frontend/public/menu), sauf celle de la Salade César, qui est une URL externe.
 
 ## 5. Cycle de vie d'une commande
-
-Modèle simplifié à 4 états (par rapport au diagramme à 6 états du cahier des charges, « Validée » et « Prête » ont été fusionnées respectivement dans `pending`/`in_preparation` et `served`, pour rester gérable sur un projet à une seule séance de développement dédiée aux commandes) :
 
 ```mermaid
 stateDiagram-v2
     [*] --> pending
-    pending --> in_preparation : Cuisine ou Responsable
-    pending --> cancelled : Responsable uniquement
-    in_preparation --> served : Cuisine ou Responsable
-    in_preparation --> cancelled : Responsable uniquement
+    pending --> in_preparation : cook ou manager
+    pending --> cancelled : manager
+    in_preparation --> served : cook ou manager
+    in_preparation --> cancelled : manager
     served --> [*]
     cancelled --> [*]
 ```
 
-Table exacte des transitions, telle qu'appliquée par [order.service.ts](../backend/src/order/order.service.ts) :
+[order.service.ts](../backend/src/order/order.service.ts) — `updateStatus(orderId, expectedStatus, requestedStatus)` :
 
 ```ts
 const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
@@ -163,381 +163,303 @@ const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 ```
 
-Chaque changement de statut est demandé avec un couple `(expectedStatus, requestedStatus)` : si le statut réel en base ne correspond plus à `expectedStatus` (un autre client a modifié la commande entre-temps), le serveur répond `409 Conflict` plutôt que d'écraser silencieusement le changement concurrent — c'est le mécanisme de concurrence optimiste demandé par le cahier des charges.
+1. Commande introuvable → `404 Not Found`.
+2. Statut réel ≠ `expectedStatus` (un autre client a modifié la commande entre-temps) → `409 Conflict`.
+3. Transition absente de `ALLOWED_TRANSITIONS` → `422 Unprocessable Entity`.
+4. Sinon, mise à jour puis publication de `order_status_updated` (`orderId`, `previousStatus`, `status`).
+
+La création publie `order_created` (`orderId`, `tableNumber`, `waiterId`, `items`, `status`).
 
 ## 6. Les 5 mécanismes temps réel
 
+Tout se trouve côté client dans [realtime-orders.service.ts](../frontend/src/app/core/services/realtime-orders.service.ts). `setMode()` ferme le mécanisme précédent (`AbortController`, fermeture de la socket), remet le curseur à 0, vide la liste et le panneau de performance, puis démarre la stratégie choisie.
+
+Les événements reçus sont validés avec les schémas Zod de [order-events.schema.ts](../shared/src/events/order-events.schema.ts) puis appliqués par `applyEvent()` :
+- `order:created` → `upsertOrder()` ajoute la commande, sauf si son `id` est déjà connu (un rejeu ne crée pas de doublon) ;
+- `order:status-updated` → met à jour le statut de la commande concernée.
+
 ### 6.1 Polling
-
-**Principe.** Le client interroge le serveur à intervalle fixe (`GET /orders`), sans savoir si quelque chose a changé. Le serveur répond toujours avec l'état complet actuel. C'est le mécanisme le plus simple : aucune connexion longue durée, aucune gestion d'état côté serveur entre deux appels.
-
-**Classes qui l'implémentent**
 
 | Fichier | Rôle |
 |---|---|
-| [orders.controller.ts](../backend/src/order/orders.controller.ts) — `GET /orders` | Renvoie la liste complète des commandes |
-| [order.service.ts](../backend/src/order/order.service.ts) — `list()` | Requête Prisma `findMany` |
-| [realtime-orders.service.ts](../frontend/src/app/core/services/realtime-orders.service.ts) — `startPolling()` | `setInterval` (4s), remplace intégralement le signal `orders` |
-
-**Diagramme de séquence**
+| [orders.controller.ts](../backend/src/order/orders.controller.ts) — `GET /api/orders` | Renvoie toutes les commandes avec leurs plats |
+| `startPolling()` | Appel immédiat puis `setInterval` toutes les **4 s** ; remplace intégralement la liste |
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (Angular)
+    participant C as Client
     participant S as OrdersController
-    participant DB as PostgreSQL
-
-    loop toutes les 4 secondes
-        C->>S: GET /orders
-        S->>DB: SELECT * FROM "Order"
-        DB-->>S: liste des commandes
-        S-->>C: 200 OK + liste complète
-        C->>C: remplace intégralement la liste affichée
+    loop toutes les 4 s
+        C->>S: GET /api/orders
+        S-->>C: liste complète
+        C->>C: remplace la liste
     end
 ```
 
 **Avantages**
-- Le plus simple à implémenter et à déboguer (une seule requête HTTP classique).
-- Aucun état de connexion à maintenir côté serveur — passe à l'échelle sans effort particulier, compatible avec n'importe quel proxy/CDN/cache.
-- Résiste naturellement aux coupures réseau : chaque tick repart de zéro.
+- Le plus simple à écrire et à déboguer : une requête HTTP classique.
+- Aucun état de connexion à garder côté serveur ; compatible avec n'importe quel proxy ou cache.
+- Résiste naturellement aux coupures : chaque appel repart de zéro.
 
 **Inconvénients**
-- Latence structurelle = jusqu'à l'intervalle complet (ici jusqu'à 4s) même si rien n'a changé pendant 3,99 s.
-- Beaucoup de requêtes inutiles quand rien ne change (charge serveur proportionnelle au nombre de clients × fréquence, pas à l'activité réelle).
-- Impossible de descendre l'intervalle sans faire exploser la charge serveur — mauvais compromis latence/coût.
-
-**Performance observée** (mesures locales, `localhost`, panneau de performance de l'application) :
-
-| Requête | Latence mesurée |
-|---|---|
-| `GET /orders` | 11 – 19 ms |
-
-Sur un réseau réel (client mobile, 4G, restaurant avec wifi partagé), cette latence de requête serait dominée par le round-trip réseau (souvent 50–150 ms), mais la **latence perçue par l'utilisateur** resterait dominée par l'intervalle de polling (jusqu'à 4 s), pas par le temps de la requête elle-même — c'est le vrai coût du polling.
+- Latence liée à l'intervalle : un changement peut mettre jusqu'à 4 s à apparaître.
+- Beaucoup de requêtes inutiles quand rien ne change : la charge dépend du nombre de clients × la fréquence, pas de l'activité réelle.
+- Réduire l'intervalle fait grimper la charge serveur : le compromis latence/coût est mauvais.
 
 ### 6.2 Long polling
 
-**Principe.** Le client envoie une requête avec un curseur (`?after=<eventId>`). Si des événements plus récents existent déjà, le serveur répond immédiatement (rattrapage). Sinon, il **maintient la requête ouverte** jusqu'à ce qu'un nouvel événement survienne, ou jusqu'à un délai maximal (25 s), pour éviter de bloquer indéfiniment une connexion. Dès la réponse reçue, le client rappelle aussitôt avec le curseur mis à jour.
-
-**Classes qui l'implémentent**
-
 | Fichier | Rôle |
 |---|---|
-| [orders.controller.ts](../backend/src/order/orders.controller.ts) — `GET /orders/updates` | Point d'entrée HTTP |
-| [order-updates.service.ts](../backend/src/order/order-updates.service.ts) — `waitForUpdates()` | Rattrapage en base puis attente sur `EventEmitter2` avec timeout |
-| [realtime-orders.service.ts](../frontend/src/app/core/services/realtime-orders.service.ts) — `startLongPolling()` | Boucle `while` avec `AbortController`, rappelle immédiatement après chaque réponse |
-
-**Diagramme de séquence**
+| `GET /api/orders/updates?after=<eventId>` | Point d'entrée |
+| [order-updates.service.ts](../backend/src/order/order-updates.service.ts) — `waitForUpdates()` | Renvoie immédiatement les événements `id > after` s'il y en a ; sinon attend le prochain événement sur `EventEmitter2`, ou répond `[]` au bout de **25 s** |
+| `startLongPolling()` | Boucle `while` : rappelle aussitôt avec le curseur mis à jour ; attend 1 s après une erreur réseau |
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (Angular)
-    participant S as OrdersController
+    participant C as Client
     participant U as OrderUpdatesService
-    participant DB as PostgreSQL (table Event)
+    participant DB as Table Event
     participant Em as EventEmitter2
 
-    C->>S: GET /orders/updates?after=42
-    S->>U: waitForUpdates(42)
-    U->>DB: SELECT Event WHERE id > 42
-    alt événements déjà en attente (rattrapage)
-        DB-->>U: [event 43, event 44]
-        U-->>C: 200 OK + [event 43, event 44] (immédiat)
+    C->>U: GET /api/orders/updates?after=42
+    U->>DB: Event WHERE id > 42
+    alt événements manqués
+        U-->>C: [43, 44] (immédiat)
     else rien de nouveau
-        U->>Em: s'abonne à order_created / order_status_updated
-        Note over U: attend jusqu'à 25 s
-        Em-->>U: nouvel événement (ou timeout écoulé)
-        U-->>C: 200 OK + [event] (ou [] si timeout)
+        U->>Em: écoute order_created / order_status_updated
+        Em-->>U: événement (ou 25 s écoulées)
+        U-->>C: [événement] (ou [])
     end
-    C->>C: applique l'événement, avance le curseur
-    C->>S: GET /orders/updates?after=<nouveau curseur> (aussitôt)
+    C->>U: GET /api/orders/updates?after=<nouveau curseur>
 ```
 
 **Avantages**
-- Latence quasi nulle dès qu'un événement survient (contrairement au polling classique).
-- Reste du HTTP classique : aucun protocole spécial, fonctionne avec n'importe quel proxy/load balancer/firewall d'entreprise, aucune bibliothèque cliente particulière.
-- Le rattrapage (`after=`) rend la reconnexion après coupure triviale et sans perte d'événement.
+- Latence quasi nulle dès qu'un événement survient.
+- Reste du HTTP classique : aucun protocole spécial, ni bibliothèque cliente ; passe les proxys et les pare-feux.
+- Le curseur `after` rend la reprise après coupure simple et sans perte.
 
 **Inconvénients**
-- Mobilise une connexion HTTP ouverte par client pendant toute l'attente (jusqu'à 25 s ici) — coûteux en connexions simultanées à grande échelle.
-- Toujours unidirectionnel (le client ne fait qu'écouter ; toute action repasse par une requête HTTP classique).
-- Chaque cycle (réponse → nouvelle requête) a un coût d'établissement de requête HTTP, même minime.
-
-**Performance observée** : lorsqu'un événement est déjà en base au moment de l'appel (rattrapage), la réponse est aussi rapide qu'un `GET` classique (même ordre de grandeur que le polling, quelques ms). Lorsque le client doit attendre un événement en direct, la latence perçue est celle de l'émission de l'événement lui-même (quelques ms, voir SSE ci-dessous) — bien plus proche du temps réel que le polling à intervalle fixe.
+- Une connexion HTTP reste ouverte par client pendant toute l'attente (jusqu'à 25 s), ce qui coûte cher à grande échelle.
+- Unidirectionnel : toute action du client passe par une requête séparée.
+- Chaque cycle réponse → nouvelle requête ajoute le coût d'une requête HTTP.
 
 ### 6.3 Server-Sent Events (SSE)
 
-**Principe.** Le client ouvre une connexion HTTP unique de type `text/event-stream` via `EventSource`. Le serveur garde cette connexion ouverte et y écrit des événements nommés au fil de l'eau, sans jamais la fermer. Le navigateur gère nativement la reconnexion automatique et renvoie le dernier identifiant d'événement reçu (`Last-Event-ID`), ce qui permet un rattrapage transparent après coupure.
-
-**Classes qui l'implémentent**
-
 | Fichier | Rôle |
 |---|---|
-| [orders.controller.ts](../backend/src/order/orders.controller.ts) — `stream()` (`@Sse('stream')`) | Point d'entrée, lit `Last-Event-ID` ou `?after=` |
-| [order-sse.service.ts](../backend/src/order/order-sse.service.ts) — `streamSince()` | `Observable` RxJS : rattrapage (`concat`) puis flux live (`merge` sur `fromEvent`), + heartbeat périodique |
-| [realtime-orders.service.ts](../frontend/src/app/core/services/realtime-orders.service.ts) — `startSse()` | `new EventSource(...)`, écoute des événements nommés `order:created` / `order:status-updated` |
+| `GET /api/orders/stream` (`@Sse`) | Curseur lu dans l'en-tête `Last-Event-ID`, sinon dans `?after=` |
+| [order-sse.service.ts](../backend/src/order/order-sse.service.ts) — `streamSince()` | Observable RxJS : rattrapage depuis la table `Event`, puis flux en direct ; un `heartbeat` toutes les **20 s** |
+| `startSse()` | `new EventSource(...)`, écoute les événements nommés `order:created` et `order:status-updated` |
 
-**Diagramme de séquence**
+Chaque message SSE porte un `id` égal à l'`eventId`. En cas de coupure, `EventSource` se reconnecte seul en renvoyant `Last-Event-ID`, et le serveur rejoue uniquement les événements manqués.
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (EventSource)
-    participant S as OrdersController (@Sse)
-    participant Sse as OrderSseService
-    participant DB as PostgreSQL (table Event)
+    participant C as EventSource
+    participant S as OrderSseService
+    participant DB as Table Event
     participant Em as EventEmitter2
 
-    C->>S: GET /orders/stream?after=0 (ou header Last-Event-ID)
-    S->>Sse: streamSince(0)
-    Sse->>DB: rattrapage : Event WHERE id > 0
-    DB-->>Sse: événements manqués
-    Sse-->>C: event: order:created / id: 43 / data: {...}
-    Note over C,Sse: connexion HTTP maintenue ouverte
-    Em->>Sse: order_status_updated (nouvel événement métier)
-    Sse-->>C: event: order:status-updated / id: 44 / data: {...}
-    Note over C: EventSource se reconnecte automatiquement<br/>si la connexion tombe, avec Last-Event-ID: 44
+    C->>S: GET /api/orders/stream?after=0
+    S->>DB: Event WHERE id > 0
+    S-->>C: event: order:created / id: 43
+    Em->>S: order_status_updated
+    S-->>C: event: order:status-updated / id: 44
+    Note over C: reconnexion auto avec Last-Event-ID: 44
 ```
 
+Pour SSE, WebSocket et Socket.IO, le panneau de performance affiche une latence égale à `Date.now() − createdAt` de l'événement. Pour un événement rejoué au rattrapage, cette valeur correspond donc à son ancienneté, et non à un temps de transport.
+
 **Avantages**
-- Reconnexion et rattrapage **natifs au navigateur** (`EventSource`), sans code applicatif à écrire côté client pour ça.
-- Événements nommés, identifiants stables : le client sait exactement quel type d'événement il reçoit et depuis où reprendre.
-- Reste du HTTP simple (une requête, une réponse en flux) — passe les proxys/CDN plus facilement qu'une connexion WebSocket.
+- Reconnexion et rattrapage **natifs au navigateur** (`EventSource` + `Last-Event-ID`), sans code applicatif dédié.
+- Événements nommés et identifiants stables : le client sait ce qu'il reçoit et d'où reprendre.
+- Reste du HTTP (une requête, une réponse en flux) : passe les proxys plus facilement qu'un WebSocket.
 
 **Inconvénients**
-- Strictement **unidirectionnel** (serveur → client). Toute action du client repasse par une requête HTTP séparée.
-- Limite de connexions HTTP simultanées par domaine dans certains navigateurs (historiquement 6 par domaine en HTTP/1.1) — un souci si plusieurs onglets SSE sont ouverts vers le même hôte.
-- Données texte uniquement (pas de binaire natif).
-
-**Performance observée** (panneau de performance, événement réellement poussé en direct — pas un événement rejoué au rattrapage) :
-
-| Type | Latence mesurée (`Date.now() − createdAt` de l'événement) |
-|---|---|
-| `order:status-updated` (push en direct) | ~5 ms |
-
-**Remarque intéressante observée en test** : à la reconnexion, les événements du rattrapage affichent une latence artificiellement élevée (parfois plusieurs dizaines de secondes) dans le panneau de performance — logique, puisque la latence y est calculée comme « temps écoulé depuis la création de l'événement », et qu'un événement rejoué a été créé bien avant d'être livré. Ce n'est pas un défaut de SSE : c'est au contraire une preuve visible que le mécanisme de rattrapage fonctionne, à ne pas confondre avec une latence de push réelle.
+- Strictement **unidirectionnel** (serveur → client) : toute action du client passe par une requête séparée.
+- En HTTP/1.1, les navigateurs limitent le nombre de connexions par domaine (6 en général) : c'est gênant si plusieurs onglets sont ouverts.
+- Texte uniquement, pas de données binaires.
 
 ### 6.4 WebSocket natif
 
-**Principe.** Une connexion TCP unique, négociée par une requête HTTP `Upgrade`, reste ouverte en duplex intégral : le serveur peut pousser des messages à tout moment, sans que le client les ait demandés. Implémenté ici avec le paquet `ws`, sans framework au-dessus (à la différence de Socket.IO, voir plus loin) — c'est le mécanisme « bas niveau » étudié avant l'introduction de Socket.IO.
-
-**Deux usages dans l'application :** le chat ([chat-ws.gateway.ts](../backend/src/chat/chat-ws.gateway.ts)) et le tableau de commandes ([order-ws.gateway.ts](../backend/src/order/order-ws.gateway.ts)), chacun sur son propre chemin (`/ws/chat`, `/ws/orders`).
-
-**Classes qui l'implémentent**
-
 | Fichier | Rôle |
 |---|---|
-| [ws-upgrade.router.ts](../backend/src/realtime/ws-upgrade.router.ts) — `WsUpgradeRouter` | Point d'entrée unique des upgrades HTTP → WebSocket du serveur, redistribue par chemin vers le bon `WebSocketServer` (voir encadré ci-dessous) |
-| [order-ws.gateway.ts](../backend/src/order/order-ws.gateway.ts) — `OrderWsGateway` | Rattrapage (`?after=`) + diffusion des événements de commande à tous les clients connectés |
-| [chat-ws.gateway.ts](../backend/src/chat/chat-ws.gateway.ts) — `ChatWsGateway` | Réception des messages, accusé de réception, diffusion |
-| [realtime-orders.service.ts](../frontend/src/app/core/services/realtime-orders.service.ts) — `startWebSocket()` | `new WebSocket(...)`, `onmessage` |
+| [ws-upgrade.router.ts](../backend/src/realtime/ws-upgrade.router.ts) — `WsUpgradeRouter` | Seul écouteur `upgrade` du serveur HTTP ; route vers le bon `WebSocketServer` (`noServer: true`) selon le chemin (`/ws/orders`, `/ws/chat`) et détruit la socket si le chemin est inconnu |
+| [order-ws.gateway.ts](../backend/src/order/order-ws.gateway.ts) — `OrderWsGateway` | À la connexion, rejoue les événements `id > after` ; ensuite, diffuse chaque nouvel événement à tous les clients connectés (`Set<WebSocket>`) |
+| `startWebSocket()` | `new WebSocket('/ws/orders?after=...')`, `onmessage` → `applyEvent()` |
 
-> **Piège rencontré et corrigé** : deux `WebSocketServer` indépendants attachés directement au même serveur HTTP (un pour le chat, un pour les commandes) se corrompaient mutuellement — chacun répondait à l'upgrade quel que soit le chemin demandé. `WsUpgradeRouter` centralise donc l'unique écouteur `upgrade` du serveur HTTP Node et redistribue manuellement vers le bon `WebSocketServer` (créé avec `{noServer: true}`) selon le chemin de la requête. Un bon exemple concret du « cycle de vie WebSocket » à maîtriser au-delà du simple `new WebSocket(...)`.
-
-**Diagramme de séquence**
+La connexion `/ws/orders` est en lecture seule. Le client ne se reconnecte pas automatiquement : après une coupure, il faut resélectionner le mode.
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (WebSocket)
+    participant C as WebSocket
     participant R as WsUpgradeRouter
     participant G as OrderWsGateway
-    participant DB as PostgreSQL (table Event)
     participant Em as EventEmitter2
 
-    C->>R: Upgrade HTTP -> ws://.../ws/orders?after=0
-    R->>G: handleUpgrade() (routé par chemin)
-    G->>DB: rattrapage : Event WHERE id > 0
-    DB-->>G: événements manqués
-    G-->>C: {"type":"order:created", ...}
-    Note over C,G: connexion TCP/WS persistante, duplex intégral
-    Em->>G: order_status_updated (nouvel événement métier)
-    G-->>C: {"type":"order:status-updated", ...} (broadcast à tous les clients connectés)
+    C->>R: Upgrade /ws/orders?after=0
+    R->>G: handleUpgrade (routé par chemin)
+    G-->>C: événements manqués
+    Em->>G: order_status_updated
+    G-->>C: {"type":"order:status-updated", ...} (à tous les clients)
 ```
 
 **Avantages**
-- Duplex intégral réel : le client pourrait envoyer des messages sur la même connexion (utilisé pour le chat : `chat:message:create`).
-- Latence minimale, aucune surcouche protocolaire au-dessus de la trame WebSocket.
-- Contrôle total du format de message (JSON simple ici) — pas de dépendance à un protocole propriétaire.
+- Duplex intégral : le client peut aussi envoyer des messages sur la même connexion (c'est ce que fait `/ws/chat`).
+- Latence minimale, sans surcouche au-dessus des trames WebSocket.
+- Contrôle total du format des messages (ici du JSON simple), sans protocole propriétaire.
 
 **Inconvénients**
-- Aucune reconnexion automatique, aucun rattrapage natif : tout doit être réimplémenté à la main (ici via `?after=` sur l'URL de connexion).
-- Pas de notion de « salle » ou d'espace de noms native — il faut soi-même maintenir un `Set` de clients connectés et gérer la diffusion ciblée (voir le piège du double `WebSocketServer` ci-dessus).
-- Moins tolérant aux intermédiaires réseau restrictifs (certains proxys d'entreprise bloquent ou dégradent les upgrades WebSocket).
-
-**Performance observée** : diffusion aux clients connectés en quelques millisecondes en local (même ordre de grandeur que SSE, la trame WebSocket étant encore plus légère qu'un événement SSE textuel formaté).
+- Ni reconnexion ni rattrapage natifs : tout est à écrire à la main (ici, le rattrapage via `?after=`).
+- Pas de salles natives : il faut gérer soi-même l'ensemble des clients connectés et la diffusion, d'où le `WsUpgradeRouter` quand plusieurs chemins partagent le même serveur HTTP.
+- Certains proxys d'entreprise bloquent ou dégradent les upgrades WebSocket.
 
 ### 6.5 Socket.IO
 
-**Principe.** Une bibliothèque au-dessus de WebSocket (avec repli automatique sur long polling si WebSocket est indisponible) qui ajoute : émission d'événements nommés, **salles** (rooms) pour cibler la diffusion, **accusés de réception** (ack) par appel, et reconnexion automatique avec état. C'est le mécanisme retenu comme **transport final unifié** de l'application : un seul gateway gère à la fois les commandes et le chat.
-
-**Classes qui l'implémentent**
-
 | Fichier | Rôle |
 |---|---|
-| [realtime.gateway.ts](../backend/src/realtime/realtime.gateway.ts) — `RealtimeGateway` | Authentification au handshake, salles, commandes (`order:create`, `order:status:update`, `chat:message:create`, `chat:channel:join`), diffusion via `@OnEvent` |
-| [order-authorization.service.ts](../backend/src/order/order-authorization.service.ts) — `OrderAuthorizationService` | Règles de rôle, **partagées avec le contrôleur REST** (pas de logique dupliquée) |
-| [realtime-orders.service.ts](../frontend/src/app/core/services/realtime-orders.service.ts) — `startSocketIo()` | `socket.io-client`, snapshot initial via REST puis deltas live |
-| [chat-socket.service.ts](../frontend/src/app/core/services/chat-socket.service.ts) — `ChatSocketService` | Connexion Socket.IO dédiée au chat, indépendante du sélecteur de mode des commandes |
+| [realtime.gateway.ts](../backend/src/realtime/realtime.gateway.ts) — `RealtimeGateway` | Authentifie au handshake, place le client dans les salles, diffuse `order:created` / `order:status-updated` à la salle `restaurant:main` |
+| `startSocketIo()` | `io(origin, {auth: {userId}})` ; à chaque `connect`, recharge la liste complète via `GET /api/orders`, puis applique les événements reçus |
 
-**Diagramme de séquence**
+Le rattrapage se fait en rechargeant la liste à la reconnexion (gérée par `socket.io-client`), et non par un curseur `eventId`.
 
 ```mermaid
 sequenceDiagram
-    participant C as Client (socket.io-client)
+    participant C as socket.io-client
     participant G as RealtimeGateway
     participant Auth as AuthService
-    participant Svc as OrderService
+    participant REST as OrdersController
     participant Em as EventEmitter2
 
     C->>G: connect (auth: {userId})
     G->>Auth: findById(userId)
-    Auth-->>G: {id, name, role}
-    G->>G: socket.join("restaurant:main", "restaurant:main:service"...)
-    C->>G: emit("order:create", {tableNumber, items}, ack)
-    G->>G: OrderAuthorizationService.canCreate(role) ?
-    alt autorisé
-        G->>Svc: create({...items, waiterId: user.id})
-        Svc-->>G: commande créée
-        G-->>C: ack({accepted:true, orderId})
-        Em->>G: order_created (via EventLogService)
-        G-->>C: broadcast salle "restaurant:main" : order:created
-    else refusé
-        G-->>C: ack({accepted:false, errorCode:"forbidden"})
-    end
+    Auth-->>G: {id, name, role} (sinon déconnexion)
+    G->>G: join(restaurant:main, ...)
+    C->>REST: GET /api/orders (snapshot)
+    Em->>G: order_created
+    G-->>C: order:created (salle restaurant:main)
 ```
+
+Le gateway accepte aussi des commandes `order:create` et `order:status:update`, avec un accusé de réception (voir [§9](#9-événements-commandes-et-endpoints)). L'interface ne les utilise pas : elle crée et modifie les commandes en REST.
 
 **Avantages**
-- Salles + espaces de diffusion ciblée natifs — isolation immédiate sans réimplémenter un registre de clients à la main.
-- Accusés de réception (`ack`) intégrés à chaque `emit` : le client sait immédiatement si son action a été acceptée, refusée, ou en conflit.
-- Reconnexion automatique gérée par la bibliothèque, y compris repli sur d'autres transports si WebSocket échoue.
+- Salles natives : la diffusion ciblée et l'isolation se font sans registre de clients écrit à la main.
+- Accusé de réception intégré à chaque `emit` : le client sait tout de suite si son action est acceptée, refusée ou en conflit.
+- Reconnexion automatique, avec repli sur un autre transport (long polling HTTP) si WebSocket échoue.
 
 **Inconvénients**
-- Protocole propriétaire au-dessus de WebSocket : nécessite `socket.io-client` des deux côtés, pas interopérable avec un client WebSocket générique.
-- Surcouche = légèrement plus de poids par message que du WebSocket brut (framing du protocole Engine.IO/Socket.IO).
-- Passer à plusieurs instances serveur exige un adaptateur partagé (ex. Redis) pour que les salles restent cohérentes entre instances — non nécessaire ici (une seule instance) mais à anticiper (voir [§12](#12-limites-de-la-solution-et-améliorations-possibles)).
+- Protocole propre au-dessus de WebSocket : il faut `socket.io-client`, un client WebSocket standard ne peut pas s'y connecter.
+- Chaque message est un peu plus lourd qu'en WebSocket brut (encapsulation Engine.IO/Socket.IO).
+- Avec plusieurs instances du serveur, il faudrait un adaptateur partagé (Redis, par exemple) pour que les salles restent cohérentes.
 
-**Performance observée** : diffusion en quelques millisecondes en local, accusé de réception quasi instantané (`{accepted:true, orderId}` reçu par le callback avant que l'utilisateur ait relâché le clic dans les tests manuels).
+### 6.6 Récapitulatif
 
-## 7. Tableau comparatif de synthèse
+| Mécanisme | Route | Rattrapage | Reconnexion |
+|---|---|---|---|
+| Polling | `GET /api/orders` toutes les 4 s | Liste complète à chaque appel | Implicite |
+| Long polling | `GET /api/orders/updates?after=` (25 s max) | Curseur `after` | Boucle client |
+| SSE | `GET /api/orders/stream` | `Last-Event-ID` / `after` | Native (`EventSource`) |
+| WebSocket | `/ws/orders?after=` | Curseur `after` à la connexion | Aucune |
+| Socket.IO | `/socket.io/` | Rechargement REST à chaque `connect` | Native (`socket.io-client`) |
 
-| Mécanisme | Direction | Connexion | Reconnexion/rattrapage | Latence typique (local) | Charge serveur | Cas d'usage dans l'appli |
-|---|---|---|---|---|---|---|
-| **Polling** | Client → Serveur (requête répétée) | Aucune (requêtes indépendantes) | Implicite (nouvel appel) | 11–19 ms/requête, jusqu'à 4 s de latence perçue | Élevée si intervalle court, indépendante de l'activité | Mode le plus simple, référence de base |
-| **Long polling** | Client → Serveur (requête tenue ouverte) | Une par cycle, jusqu'à 25 s | `after=` (rejoue depuis la base) | quasi nulle si événement déjà présent, sinon = délai avant l'événement | 1 connexion par client pendant l'attente | Compromis HTTP classique / faible latence |
-| **SSE** | Serveur → Client uniquement | Une connexion HTTP longue durée | Native (`Last-Event-ID`) | ~5 ms (push réel) | 1 connexion par client, légère | Tableau de commandes (lecture) |
-| **WebSocket natif** | Bidirectionnel | Une connexion TCP persistante | Aucune (à coder) | quelques ms | 1 connexion par client | Chat + démonstration bas niveau |
-| **Socket.IO** | Bidirectionnel | Une connexion (WS ou repli) | Native, avec salles | quelques ms + ack | 1 connexion par client, salles | **Transport final unifié** (commandes + chat) |
+## 7. Chat
 
-## 8. Salles, rôles et autorisations
+Côté interface ([chat.component.ts](../frontend/src/app/features/chat/chat.component.ts), [chat-socket.service.ts](../frontend/src/app/core/services/chat-socket.service.ts)) :
+- le chat passe **toujours par Socket.IO**, indépendamment du sélecteur de mode ;
+- les canaux sont `restaurant-general` (« Général ») et un canal `order-<id>` pour chaque commande non annulée ;
+- à l'ouverture d'un canal : historique chargé via `GET /api/chat/:channelId/messages`, puis `chat:channel:join` ;
+- l'envoi se fait par `chat:message:create` ; seuls les messages du canal actif sont affichés ;
+- les noms des auteurs viennent de `GET /api/users`.
 
-```mermaid
-flowchart TB
-    subgraph Rooms["Salles Socket.IO"]
-        Main["restaurant:main\n(tout le monde)"]
-        Kitchen["restaurant:main:kitchen\n(cook, manager)"]
-        Service["restaurant:main:service\n(waiter, manager)"]
-        General["channel:restaurant-general\n(tout le monde, canal général)"]
-        OrderChan["channel:order-&lt;id&gt;\n(rejoint à la demande)"]
-    end
+Côté serveur, [chat.service.ts](../backend/src/chat/chat.service.ts) enregistre le message puis publie `chat_message_created`. `RealtimeGateway` le diffuse à la salle `channel:<channelId>`.
 
-    Waiter(["Bob Waiter — waiter"]) --> Main
-    Waiter --> Service
-    Waiter --> General
+Le backend expose aussi un chat en WebSocket natif, `/ws/chat` ([chat-ws.gateway.ts](../backend/src/chat/chat-ws.gateway.ts)) : l'auteur est passé dans l'URL (`?authorId=`), le serveur renvoie un accusé de réception et diffuse chaque nouveau message à tous les clients connectés. Aucun écran de l'interface ne l'utilise.
 
-    Cook(["Chloe Cook — cook"]) --> Main
-    Cook --> Kitchen
-    Cook --> General
+## 8. Salles Socket.IO et autorisations
 
-    Manager(["Alice Manager — manager"]) --> Main
-    Manager --> Kitchen
-    Manager --> Service
-    Manager --> General
-```
+À la connexion (`handleConnection`), le rôle est lu en base à partir de `userId`, et le client rejoint :
 
-L'appartenance aux salles `restaurant:main:kitchen` / `restaurant:main:service` est calculée au handshake ([realtime.gateway.ts](../backend/src/realtime/realtime.gateway.ts), `handleConnection`) à partir du rôle **résolu côté serveur** — jamais du rôle que le client prétendrait avoir. Une salle ne fait que déterminer *qui reçoit un message* ; elle ne remplace jamais la vérification d'autorisation avant une action, faite séparément par [order-authorization.service.ts](../backend/src/order/order-authorization.service.ts) :
+| Salle | Qui |
+|---|---|
+| `restaurant:main` | Tout le monde — reçoit les événements de commande |
+| `channel:restaurant-general` | Tout le monde |
+| `restaurant:main:kitchen` | `cook`, `manager` |
+| `restaurant:main:service` | `waiter`, `manager` |
+| `channel:<id>` | Rejointe à la demande via `chat:channel:join` |
+
+Aucun événement n'est diffusé pour l'instant dans `restaurant:main:kitchen` ni `restaurant:main:service`.
+
+Les droits sont définis une seule fois dans [order-authorization.service.ts](../backend/src/order/order-authorization.service.ts). Ils sont appliqués à la fois par `OrdersController` (REST) et par `RealtimeGateway` (Socket.IO) :
 
 | Action | `waiter` | `cook` | `manager` |
 |---|:---:|:---:|:---:|
 | Créer une commande | ✅ | ❌ | ✅ |
-| `pending → in_preparation` | ❌ | ✅ | ✅ |
-| `in_preparation → served` | ❌ | ✅ | ✅ |
-| `→ cancelled` (annulation) | ❌ | ❌ | ✅ |
-| Envoyer un message de chat | ✅ | ✅ | ✅ |
+| `→ in_preparation`, `→ served` | ❌ | ✅ | ✅ |
+| `→ cancelled` | ❌ | ❌ | ✅ |
 
-Cette même règle (une seule classe, `OrderAuthorizationService`) est appliquée **à la fois** par [orders.controller.ts](../backend/src/order/orders.controller.ts) (REST) et par [realtime.gateway.ts](../backend/src/realtime/realtime.gateway.ts) (Socket.IO) — aucune divergence possible entre les deux transports.
+Un refus renvoie `403 Forbidden` en REST et `{accepted: false, errorCode: 'forbidden'}` en Socket.IO.
 
-## 9. Catalogue des événements et des commandes
+## 9. Événements, commandes et endpoints
 
-Tous les schémas sont définis une fois dans [shared/src/events](../shared/src/events) (Zod) et réutilisés tels quels par le backend (validation) et le frontend (parsing + types), garantissant qu'un seul et même contrat circule sur les 5 mécanismes.
+Les schémas Zod sont dans [shared/src/events](../shared/src/events).
 
-**Événements publiés par le serveur**
+**Événements émis par le serveur**
 
-| Nom | Schéma | Émis quand |
+| Nom | Schéma | Diffusé par |
 |---|---|---|
-| `order:created` | [order-events.schema.ts](../shared/src/events/order-events.schema.ts) → `orderCreatedEventSchema` | Une commande est créée |
-| `order:status-updated` | `orderStatusUpdatedEventSchema` | Le statut d'une commande change |
-| `chat:message:created` | [chat-events.schema.ts](../shared/src/events/chat-events.schema.ts) → `chatMessageCreatedEventSchema` | Un message est posté (n'importe quel transport) |
+| `order:created` | `orderCreatedEventSchema` | Long polling, SSE, `/ws/orders`, Socket.IO |
+| `order:status-updated` | `orderStatusUpdatedEventSchema` | Long polling, SSE, `/ws/orders`, Socket.IO |
+| `chat:message:created` | `chatMessageCreatedEventSchema` | Socket.IO, `/ws/chat` |
 
-**Commandes envoyées par le client (Socket.IO / WebSocket natif)**
+**Commandes Socket.IO reçues par le serveur** (avec un accusé `{accepted, errorCode?}`)
 
-| Nom | Schéma | Effet |
+| Nom | Schéma | Codes d'erreur |
 |---|---|---|
-| `order:create` | [order-commands.schema.ts](../shared/src/events/order-commands.schema.ts) → `orderCreateCommandSchema` | Demande de création (sans `waiterId` — vient de la session) |
-| `order:status:update` | `orderStatusUpdateCommandSchema` | Demande de transition, avec `expectedStatus`/`requestedStatus` |
-| `chat:message:create` | [chat-commands.schema.ts](../shared/src/events/chat-commands.schema.ts) → `chatMessageCreateCommandSchema` | Demande de publication d'un message |
-| `chat:channel:join` | — | Rejoint la salle `channel:<id>` |
+| `order:create` | `orderCreateCommandSchema` | `forbidden`, `invalid_payload`, `server_error` |
+| `order:status:update` | `orderStatusUpdateCommandSchema` | `forbidden`, `invalid_payload`, `conflict`, `invalid_transition`, `not_found`, `server_error` |
+| `chat:message:create` | `chatMessageCreateCommandSchema` | `forbidden`, `invalid_payload`, `server_error` |
+| `chat:channel:join` | — | `forbidden`, `invalid_payload` |
 
-**Endpoints REST**
+**Endpoints REST** (préfixe global `/api`, défini dans [main.ts](../backend/src/main.ts))
 
-Préfixées `/api` (`app.setGlobalPrefix('api')`, [main.ts](../backend/src/main.ts)) pour rester sur la même origine que les routes Angular derrière le reverse proxy en production (voir [§4.1](#41-déploiement-production--reverse-proxy)) sans collision — l'Angular Router a lui aussi une route `/orders`.
-
-| Méthode | Route | Rôle requis |
+| Méthode | Route | Accès |
 |---|---|---|
-| `GET` | `/api/orders` | Public (lecture) |
-| `GET` | `/api/orders/updates?after=` | Public (long polling) |
-| `GET` | `/api/orders/stream` | Public (SSE) |
-| `POST` | `/api/orders` | `waiter` ou `manager` |
-| `PATCH` | `/api/orders/:id/status` | Selon la transition (voir §8) |
 | `POST` | `/api/auth/login` | Public |
-| `GET` | `/api/chat/:channelId/messages` | Public (historique) |
+| `GET` | `/api/users` | Public — `{id, name, role}` uniquement |
+| `GET` | `/api/menu-items` | Public |
+| `GET` | `/api/orders` | Public |
+| `GET` | `/api/orders/updates?after=` | Public |
+| `GET` | `/api/orders/stream` | Public |
+| `POST` | `/api/orders` | En-tête `x-user-id`, rôle `waiter` ou `manager` |
+| `PATCH` | `/api/orders/:id/status` | En-tête `x-user-id`, selon la transition (§8) |
+| `GET` | `/api/chat/:channelId/messages` | Public |
 
-(`/ws/chat`, `/ws/orders` et `/socket.io/` ne passent pas par le routeur REST de Nest — non concernés par ce préfixe.)
+`/ws/orders`, `/ws/chat` et `/socket.io/` sont gérés en dehors du routeur HTTP de Nest.
 
-## 10. Sécurité et fiabilité
+## 10. Authentification et validation
 
-- **Identité jamais issue du client** : REST utilise un header `x-user-id` résolu côté serveur via `AuthService.findById()` ; Socket.IO utilise `socket.handshake.auth.userId`, également résolu côté serveur au `handleConnection`. Dans les deux cas, un `waiterId` fourni dans le corps de la requête est **ignoré** (le schéma de commande ne le contient même pas — voir [order-commands.schema.ts](../shared/src/events/order-commands.schema.ts)).
-- **Concurrence optimiste** : `expectedStatus` détecte une modification concurrente (§5), renvoie `409 Conflict` plutôt que d'écraser.
-- **Validation systématique** : chaque entrée (REST ou WebSocket) passe par un schéma Zod ([zod-validation.pipe.ts](../backend/src/common/zod-validation.pipe.ts) côté REST, `safeParse` direct côté gateways) avant d'atteindre la logique métier.
-- **Mots de passe** hachés avec `bcryptjs`, jamais stockés ni renvoyés en clair (voir [auth.service.ts](../backend/src/auth/auth.service.ts) et [users.controller.ts](../backend/src/auth/users.controller.ts) qui n'expose que `{id, name, role}`).
-- **Idempotence côté client** : `RealtimeOrdersService.upsertOrder()` ignore un `order:created` déjà connu (rejouable sans doublon après reconnexion SSE/WebSocket).
+- **Connexion** : [auth.service.ts](../backend/src/auth/auth.service.ts) compare le mot de passe au hash bcrypt et renvoie `{id, name, role}`. Le frontend stocke cette session dans `localStorage` ([auth.service.ts](../frontend/src/app/core/services/auth.service.ts)).
+- **REST** : [auth.interceptor.ts](../frontend/src/app/core/interceptors/auth.interceptor.ts) ajoute `x-user-id` à chaque requête. Le serveur relit l'utilisateur et son rôle en base (`401` si l'en-tête est absent ou l'id inconnu). Le `waiterId` d'une commande vient toujours de cet utilisateur : le schéma de création n'accepte pas de `waiterId`.
+- **Socket.IO** : `auth: {userId}` au handshake, avec la même résolution en base ; un id inconnu entraîne la déconnexion.
+- **`/ws/chat`** : l'`authorId` de l'URL est utilisé tel quel, sans vérification en base.
+- Il n'y a ni token ni signature : l'identifiant utilisateur sert seul de session.
+- **Validation** : chaque entrée passe par un schéma Zod, via [zod-validation.pipe.ts](../backend/src/common/zod-validation.pipe.ts) en REST et `safeParse` dans les gateways.
 
-## 11. Preuves de tests multi-clients, déconnexion et isolation
+## 11. Déploiement Docker
 
-Vérifications effectuées en conditions réelles (navigateur piloté automatiquement, deux clients Socket.IO simultanés, changements confirmés côté serveur après chaque action UI) :
+```mermaid
+flowchart LR
+    Nav(["Navigateur"]) -->|":80"| Proxy["proxy (nginx)"]
+    subgraph Réseau Docker
+        Proxy -->|"/"| Front["frontend:80\nnginx + build Angular"]
+        Proxy -->|"/api/*, /ws/*, /socket.io/*"| Back["backend:3000\nNestJS"]
+        Back --> DB[("postgres:5432")]
+    end
+```
 
-- **Multi-client** : un client `cook` et un client `waiter` connectés simultanément ; une commande créée par le serveur apparaît en direct chez le cuisinier (`order:created` reçu), l'avancement de statut par le cuisinier est vu en direct par le serveur (`order:status-updated`).
-- **Autorisation refusée** : un client `cook` tentant `order:status:update` vers `cancelled` reçoit `{accepted:false, errorCode:'forbidden'}` — l'action n'a aucun effet en base (vérifié par lecture directe après coup).
-- **Isolation des salles** : un message posté sur `channel:restaurant-general` n'atteint que les clients ayant rejoint ce canal ; un message sur un canal de commande (`channel:order-<id>`) reste invisible des autres canaux.
-- **Rattrapage après déconnexion** : fermeture volontaire d'une connexion SSE puis réouverture avec `after=<dernier id>` → seuls les événements manqués sont rejoués, aucun doublon, aucune perte (vérifié table par table dans le panneau de performance : les entrées de rattrapage affichent une latence élevée caractéristique, cf. [§6.3](#63-server-sent-events-sse)).
-- **Rejeu de statut invalide** : une transition hors de la table `ALLOWED_TRANSITIONS` (ex. `served → pending`) renvoie `422 Unprocessable Entity`.
-- **Build Docker à froid** : `docker compose up -d --build` testé avec un volume PostgreSQL entièrement vide — migrations et seed s'appliquent automatiquement au démarrage du conteneur, l'application est utilisable sans étape manuelle.
-
-## 12. Limites de la solution et améliorations possibles
-
-- **Un seul restaurant** : les noms de salles (`restaurant:main`, ...) sont figés plutôt que paramétrés par un identifiant de restaurant — à généraliser pour une vraie multi-location.
-- **Authentification simplifiée** : `x-user-id`/`userId` en clair plutôt qu'un JWT signé — suffisant pour ce projet pédagogique en réseau de confiance, à remplacer avant tout déploiement réel.
-- **Table `Event` sans purge** : le journal d'événements grossit indéfiniment ; une politique de rétention (purge après N jours, ou archivage) serait nécessaire en production.
-- **Socket.IO mono-instance** : passer à plusieurs instances serveur (scaling horizontal) nécessiterait l'adaptateur Redis de Socket.IO pour que les salles restent cohérentes entre instances — non implémenté, la charge du projet ne le justifie pas.
-- **Pas de suite de tests automatisés** dédiée aux mécanismes temps réel (Vitest est configuré mais les scénarios de cette section ont été vérifiés manuellement/par script, pas intégrés en CI).
-- **Mesures de performance en loopback local** : les chiffres du [§6](#6-les-5-mécanismes-temps-réel) sont mesurés sur `localhost`, sans charge ni latence réseau réelle — représentatifs de l'ordre de grandeur relatif entre mécanismes, pas d'un déploiement en production.
-
-## 13. Sources officielles
-
-- MDN — [Using server-sent events](https://developer.mozilla.org/fr/docs/Web/API/Server-sent_events/Using_server-sent_events)
-- MDN — [The WebSocket API](https://developer.mozilla.org/fr/docs/Web/API/WebSockets_API)
-- MDN — [EventSource](https://developer.mozilla.org/fr/docs/Web/API/EventSource)
-- MDN — [Fetch API](https://developer.mozilla.org/fr/docs/Web/API/Fetch_API)
-- Socket.IO — [Documentation officielle](https://socket.io/docs/v4/)
-- Socket.IO — [Rooms](https://socket.io/docs/v4/rooms/)
-- Socket.IO — [Middlewares (authentification au handshake)](https://socket.io/docs/v4/middlewares/)
-- NestJS — [Server-Sent Events](https://docs.nestjs.com/techniques/server-sent-events)
-- NestJS — [WebSockets Gateways](https://docs.nestjs.com/websockets/gateways)
-- Prisma — [Documentation](https://www.prisma.io/docs)
+- [docker-compose.yml](../docker-compose.yml) : 4 services. Seul `proxy` publie un port (80).
+- [docker-compose.override.yml](../docker-compose.override.yml) : chargé automatiquement en local, il ouvre en plus `5433` (Postgres), `3000` (backend) et `4200` (frontend).
+- [proxy/nginx.conf](../proxy/nginx.conf) : `/api/orders/stream` est servi sans buffering, avec un `proxy_read_timeout` de 24 h. `/ws/` et `/socket.io/` transmettent les en-têtes `Upgrade`. Tout le reste va au frontend.
+- [frontend/Dockerfile](../frontend/Dockerfile) : build Angular, puis copie des fichiers dans nginx (`index.csr.html` renommé en `index.html`). [frontend/nginx.conf](../frontend/nginx.conf) renvoie toute route inconnue vers `index.html`.
+- [backend/Dockerfile](../backend/Dockerfile) : au démarrage, exécute `prisma migrate deploy`, puis `seed.js` (idempotent, via `upsert`), puis `node dist/main`.
+- Le frontend utilise des chemins relatifs (`/api`) et construit les URL WebSocket à partir de `window.location` ([config.ts](../frontend/src/app/core/config.ts)).
