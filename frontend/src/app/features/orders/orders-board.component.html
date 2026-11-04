@@ -66,9 +66,14 @@
                     <svg class="i" viewBox="0 0 24 24"><path d="M6 2v8a2 2 0 0 0 2 2v10"/><path d="M6 2v6M10 2v6"/><path d="M17 2c-1.7 0-3 1.9-3 4.5S15.3 11 17 11v11"/></svg>
                   </span>
                 }
+                @if (qty(item.id) > 0) {
+                  <span class="mqty" aria-hidden="true">×{{ qty(item.id) }}</span>
+                }
                 <div class="minfo">
                   <span class="mname">{{ item.name }}</span>
                   <span class="mprice">{{ item.price | number: '1.2-2' }} €</span>
+                </div>
+                <div class="mfoot">
                   @if (qty(item.id) > 0) {
                     @let notes = constraintsFor(item.id);
                     <button type="button" class="note-b" [class.has]="notes.length" (click)="openSheet(item, $event)"
@@ -81,19 +86,17 @@
                         <span>Précision</span>
                       }
                     </button>
+                    <div class="stepper">
+                      <button type="button" (click)="decQty(item.id)" [attr.aria-label]="'Retirer un ' + item.name">−</button>
+                      <output aria-live="polite">{{ qty(item.id) }}</output>
+                      <button type="button" (click)="incQty(item.id)" [attr.aria-label]="'Ajouter un ' + item.name">+</button>
+                    </div>
+                  } @else {
+                    <button type="button" class="add1" (click)="incQty(item.id)" [attr.aria-label]="'Ajouter ' + item.name">
+                      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    </button>
                   }
                 </div>
-                @if (qty(item.id) > 0) {
-                  <div class="stepper">
-                    <button type="button" (click)="decQty(item.id)" [attr.aria-label]="'Retirer un ' + item.name">−</button>
-                    <output aria-live="polite">{{ qty(item.id) }}</output>
-                    <button type="button" (click)="incQty(item.id)" [attr.aria-label]="'Ajouter un ' + item.name">+</button>
-                  </div>
-                } @else {
-                  <button type="button" class="add1" (click)="incQty(item.id)" [attr.aria-label]="'Ajouter ' + item.name">
-                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                  </button>
-                }
               </li>
             } @empty {
               <li class="empty">Chargement de la carte…</li>
@@ -338,56 +341,14 @@
 
     <!-- ======================================================= RESPONSABLE -->
     @case ('manager') {
-      <div class="kpis">
-        <div class="kpi"><span class="kpi-label">En cours</span><span class="kpi-value num">{{ countActive() }}</span><span class="kpi-mark prep" aria-hidden="true"></span></div>
-        <div class="kpi"><span class="kpi-label">Servies</span><span class="kpi-value num">{{ countServed() }}</span><span class="kpi-mark served" aria-hidden="true"></span></div>
-        <div class="kpi"><span class="kpi-label">Annulées</span><span class="kpi-value num">{{ countCancelled() }}</span><span class="kpi-mark cancelled" aria-hidden="true"></span></div>
-      </div>
-
-      <div class="boards">
-        @for (group of tableGroups(); track group.tableNumber) {
-          <section class="board card" [attr.aria-label]="'Table ' + group.tableNumber">
-            <div class="board-head">
-              <b class="tnum">Table {{ group.tableNumber }}</b>
-              <span class="muted">{{ group.orders.length }} commande{{ group.orders.length > 1 ? 's' : '' }}</span>
-            </div>
-            @for (order of group.orders; track order.id) {
-              <div class="border">
-                <div class="border-head">
-                  <span class="pill" [style.color]="statusMeta[order.status].color" [style.background]="statusMeta[order.status].bg">{{ statusMeta[order.status].label }}</span>
-                  <span class="muted num">{{ order.createdAt | date: timeFormat(order) }}</span>
-                </div>
-                <app-order-photo-carousel [items]="order.items" [menu]="menu()" size="row" />
-                @if (orderConstraints(order).length) {
-                  <p class="mods">
-                    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-                    {{ orderConstraints(order).join(' · ') }}
-                  </p>
-                }
-                <div class="border-foot">
-                  <b class="num">{{ orderTotal(order) | number: '1.2-2' }} €</b>
-                  @if (order.status === 'pending' || order.status === 'in_preparation' || order.status === 'ready') {
-                    <div class="border-actions">
-                      @if (order.status === 'pending') {
-                        <button type="button" class="btn sm" (click)="advance(order, 'in_preparation')">Commencer</button>
-                      } @else if (order.status === 'in_preparation') {
-                        <button type="button" class="btn sm" (click)="advance(order, 'ready')">Prête</button>
-                      } @else {
-                        <button type="button" class="btn sm" (click)="advance(order, 'served')">Marquer servie</button>
-                      }
-                      <button type="button" class="btn sm danger" [class.danger-solid]="confirmingCancel() === order.id" (click)="cancel(order)">
-                        {{ confirmingCancel() === order.id ? 'Confirmer ?' : 'Annuler' }}
-                      </button>
-                    </div>
-                  }
-                </div>
-              </div>
-            }
-          </section>
-        } @empty {
-          <p class="empty">Aucune commande pour l'instant.</p>
-        }
-      </div>
+      <app-manager-orders
+        [orders]="realtime.orders()"
+        [menu]="menu()"
+        [names]="names()"
+        [confirmingCancel]="confirmingCancel()"
+        (advance)="advance($event.order, $event.status)"
+        (cancel)="cancel($event)"
+      />
     }
   }
 

@@ -69,14 +69,18 @@ export class RealtimeOrdersService {
       case 'polling':
         this.startPolling(signal);
         break;
+      // Modes à curseur : d'abord l'état actuel, puis le flux à partir du
+      // dernier événement de cet état. Sans ça, le flux rejouerait le journal
+      // depuis le début et ignorerait les commandes créées hors événements
+      // (données de démo) : chaque mode afficherait des chiffres différents.
       case 'long-polling':
-        void this.startLongPolling(signal);
+        void this.loadSnapshot(signal).then(() => this.startLongPolling(signal));
         break;
       case 'sse':
-        this.startSse(signal);
+        void this.loadSnapshot(signal).then(() => this.startSse(signal));
         break;
       case 'websocket':
-        this.startWebSocket(signal);
+        void this.loadSnapshot(signal).then(() => this.startWebSocket(signal));
         break;
       case 'socketio':
         this.startSocketIo(signal);
@@ -89,6 +93,18 @@ export class RealtimeOrdersService {
     this.abortController = null;
     this.socket?.close();
     this.socket = null;
+  }
+
+  /** État initial commun aux modes à curseur ; en cas d'échec, le flux repart du début. */
+  private async loadSnapshot(signal: AbortSignal): Promise<void> {
+    try {
+      const {orders, cursor} = await this.ordersApi.snapshot();
+      if (signal.aborted) return;
+      this.orders.set(orders);
+      this.cursor = cursor;
+    } catch {
+      // Le flux rejouera le journal depuis le début : dégradé mais fonctionnel.
+    }
   }
 
   // --- Polling -------------------------------------------------------

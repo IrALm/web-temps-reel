@@ -1,0 +1,245 @@
+<app-shell title="Tableau de bord">
+  <ng-container shell-actions>
+    <app-mode-selector class="mode-desktop" />
+  </ng-container>
+
+  @let s = stats();
+  @let st = story();
+  <div class="dash">
+    <!-- ============================================== En-tête : période + direct -->
+    <header class="dash-head">
+      <div class="seg periods" role="group" aria-label="Période analysée">
+        @for (p of periods; track p.value) {
+          <button type="button" [attr.aria-pressed]="period() === p.value" (click)="setPeriod(p.value)">{{ p.label }}</button>
+        }
+      </div>
+      <p class="live" role="status">
+        <span class="live-dot" [class.beat]="pulse() % 2 === 1" [class.beat2]="pulse() % 2 === 0 && pulse() > 0" aria-hidden="true"></span>
+        En direct via <b>{{ modeLabel() }}</b> · {{ ago(lastUpdate()) }}
+      </p>
+    </header>
+
+    @if (error(); as e) {
+      <p class="banner error" role="alert">{{ e }}</p>
+    }
+
+    <!-- ============================================== Le récit -->
+    <section class="hero" aria-labelledby="hero-t">
+      <p class="kicker" id="hero-t">Le récit du service · {{ now() | date: 'EEEE d MMMM, HH:mm' }}</p>
+      <p class="hero-text" aria-live="polite">{{ st.hero }}</p>
+      <div class="kpis">
+        @for (k of kpis(); track k.label) {
+          <div class="kpi" [attr.title]="k.hint ?? null">
+            <span class="kpi-l">{{ k.label }}</span>
+            <span class="kpi-v num">{{ k.value }}</span>
+            @if (k.delta !== null) {
+              @let tone = deltaTone(k);
+              <span class="kpi-d" [attr.data-tone]="tone">
+                <span aria-hidden="true">{{ tone === 'flat' ? '=' : (k.delta! > 0 ? '▲' : '▼') }}</span>
+                {{ deltaText(k) }}
+                <span class="sr-only">{{ tone === 'up' ? '(en mieux)' : tone === 'down' ? '(en moins bien)' : '(stable)' }}</span>
+              </span>
+            } @else {
+              <span class="kpi-d" data-tone="flat">pas de comparaison</span>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- ============================================== 1. Le rythme -->
+    <section class="chapter" aria-labelledby="c1">
+      <div class="ch-head">
+        <span class="ch-n" aria-hidden="true">1</span>
+        <div>
+          <h2 id="c1">{{ period() === 'today' ? 'La caisse, heure par heure' : 'Le chiffre d’affaires, jour après jour' }}</h2>
+          <p class="ch-story">{{ st.rhythm }}</p>
+        </div>
+      </div>
+      @if (loading() && !s.totals.orders) {
+        <div class="skeleton" aria-hidden="true"></div>
+      } @else {
+        <div class="legend-row">
+          @for (ser of timelineSeries(); track ser.name) {
+            <span><i [style.background]="ser.dashed ? 'none' : ser.color" [class.dashed]="ser.dashed"></i>{{ ser.name }}</span>
+          }
+        </div>
+        <app-line-chart
+          [labels]="s.timeline.labels"
+          [series]="timelineSeries()"
+          [format]="euro"
+          [height]="260"
+          [label]="'Chiffre d’affaires ' + (s.timeline.cumulative ? 'cumulé par heure' : 'par jour') + ', comparé à ' + ranges().prevLabel"
+        />
+        <details class="data">
+          <summary>Voir les données</summary>
+          <table>
+            <thead><tr><th scope="col">{{ s.timeline.cumulative ? 'Heure' : 'Jour' }}</th>@for (ser of timelineSeries(); track ser.name) {<th scope="col" class="r">{{ ser.name }}</th>}</tr></thead>
+            <tbody>
+              @for (l of s.timeline.labels; track $index; let i = $index) {
+                <tr><th scope="row">{{ l }}</th>@for (ser of timelineSeries(); track ser.name) {<td class="r num">{{ ser.values[i] === null ? '—' : euro(ser.values[i]!) }}</td>}</tr>
+              }
+            </tbody>
+          </table>
+        </details>
+      }
+    </section>
+
+    <!-- ============================================== 2. Le coup de feu -->
+    <section class="chapter" aria-labelledby="c2">
+      <div class="ch-head">
+        <span class="ch-n" aria-hidden="true">2</span>
+        <div>
+          <h2 id="c2">Les heures de pointe</h2>
+          <p class="ch-story">{{ st.rush }}</p>
+        </div>
+      </div>
+      <div class="ch-grid" [class.single]="!s.heat">
+        <div>
+          <h3 class="ch-sub">Commandes par heure</h3>
+          <app-bar-chart
+            [labels]="hourLabels()"
+            [values]="hourOrders()"
+            [highlight]="peakIndex()"
+            [peakLabel]="s.peakHour ? 'Pic · ' + s.peakHour.orders : ''"
+            unit="commandes"
+            [format]="count"
+            label="Nombre de commandes par heure d'ouverture"
+          />
+        </div>
+        @if (s.heat; as h) {
+          <div>
+            <h3 class="ch-sub">Moyenne par jour de semaine et par heure</h3>
+            <app-heatmap [rows]="h.rows" [cols]="h.cols" [values]="h.values" [max]="h.max" unit="commandes en moyenne" [format]="avg" label="Commandes moyennes par jour de semaine et par heure" />
+          </div>
+        }
+      </div>
+      <details class="data">
+        <summary>Voir les données</summary>
+        <table>
+          <thead><tr><th scope="col">Heure</th><th scope="col" class="r">Commandes</th><th scope="col" class="r">Chiffre d'affaires</th></tr></thead>
+          <tbody>
+            @for (h of s.hourly; track h.hour) {
+              <tr><th scope="row">{{ h.label }}</th><td class="r num">{{ h.orders }}</td><td class="r num">{{ euro(h.revenue) }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <!-- ============================================== 3. Ce qui se vend -->
+    <section class="chapter" aria-labelledby="c3">
+      <div class="ch-head">
+        <span class="ch-n" aria-hidden="true">3</span>
+        <div>
+          <h2 id="c3">Ce qui se vend</h2>
+          <p class="ch-story">{{ st.sales }}</p>
+        </div>
+      </div>
+      <div class="ch-grid">
+        <div>
+          <h3 class="ch-sub">Chiffre d'affaires par catégorie <small>(cliquez pour filtrer le classement)</small></h3>
+          <app-donut-chart
+            [segments]="categorySegments()"
+            [format]="euro"
+            centerLabel="Chiffre d'affaires"
+            [active]="activeCategory()"
+            (activeChange)="activeCategory.set($event)"
+            label="Répartition du chiffre d'affaires par catégorie"
+          />
+        </div>
+        <div>
+          <h3 class="ch-sub">Les plus commandés{{ activeCategory() ? ' · ' + activeCategory() : '' }}</h3>
+          <ol class="top">
+            @for (d of topDishes(); track d.id; let i = $index) {
+              <li>
+                <span class="rank num">{{ i + 1 }}</span>
+                @if (d.imageUrl) {
+                  <img [src]="d.imageUrl" alt="" loading="lazy" />
+                } @else {
+                  <span class="ph" aria-hidden="true"></span>
+                }
+                <span class="top-main">
+                  <span class="top-n">{{ d.name }}</span>
+                  <span class="top-bar"><i [style.width.%]="(d.qty / topMax()) * 100" [style.background]="categoryColor(d.category)"></i></span>
+                </span>
+                <span class="top-v"><b class="num">{{ d.qty }}</b> <small class="num">{{ euro(d.revenue) }}</small></span>
+              </li>
+            } @empty {
+              <li class="empty">Pas encore de vente sur la période.</li>
+            }
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================== 4. En cuisine, maintenant -->
+    <section class="chapter" aria-labelledby="c4">
+      <div class="ch-head">
+        <span class="ch-n" aria-hidden="true">4</span>
+        <div>
+          <h2 id="c4">En cuisine, maintenant</h2>
+          <p class="ch-story">{{ st.kitchen }}</p>
+        </div>
+      </div>
+      <div class="ch-grid">
+        <div>
+          @let p = pipeline();
+          <h3 class="ch-sub">Commandes en cours</h3>
+          <div class="pipe" role="img" [attr.aria-label]="p.pending + ' à préparer, ' + p.prep + ' en préparation, ' + p.ready + ' prêtes au passe'">
+            @if (p.total) {
+              @if (p.pending) { <span class="pipe-s" [style.flex]="p.pending" [style.background]="statusMeta.pending.color"></span> }
+              @if (p.prep) { <span class="pipe-s" [style.flex]="p.prep" [style.background]="statusMeta.in_preparation.color"></span> }
+              @if (p.ready) { <span class="pipe-s" [style.flex]="p.ready" [style.background]="statusMeta.ready.color"></span> }
+            } @else {
+              <span class="pipe-s empty-s" style="flex: 1"></span>
+            }
+          </div>
+          <ul class="pipe-legend">
+            <li><i [style.background]="statusMeta.pending.color"></i>À préparer <b class="num">{{ p.pending }}</b></li>
+            <li><i [style.background]="statusMeta.in_preparation.color"></i>En préparation <b class="num">{{ p.prep }}</b></li>
+            <li><i [style.background]="statusMeta.ready.color"></i>Prêtes au passe <b class="num">{{ p.ready }}</b></li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="ch-sub">Fil du service <small>(temps réel)</small></h3>
+          <ol class="feed" aria-live="polite">
+            @for (f of feed(); track f.order.id) {
+              <li>
+                <span class="feed-t num">{{ f.order.updatedAt | date: 'HH:mm' }}</span>
+                <b>T{{ f.order.tableNumber }}</b>
+                <span class="pill" [style.color]="statusMeta[f.order.status].color" [style.background]="statusMeta[f.order.status].bg">{{ statusMeta[f.order.status].label }}</span>
+                <span class="feed-m">{{ orderLabel(f.order) }}</span>
+                <b class="num feed-v">{{ euro(f.total) }}</b>
+              </li>
+            } @empty {
+              <li class="empty">Aucun mouvement aujourd'hui pour l'instant.</li>
+            }
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================== 5. L'équipe -->
+    <section class="chapter" aria-labelledby="c5">
+      <div class="ch-head">
+        <span class="ch-n" aria-hidden="true">5</span>
+        <div>
+          <h2 id="c5">L'équipe en salle</h2>
+          <p class="ch-story">{{ st.team }}</p>
+        </div>
+      </div>
+      <ul class="team">
+        @for (w of waiters(); track w.id) {
+          <li>
+            <span class="team-n">{{ w.name }}</span>
+            <span class="team-bar"><i [style.width.%]="(w.revenue / waiterMax()) * 100"></i></span>
+            <span class="team-v"><b class="num">{{ euro(w.revenue) }}</b> <small class="num">{{ w.orders }} cmd</small></span>
+          </li>
+        } @empty {
+          <li class="empty">Pas encore de commande servie.</li>
+        }
+      </ul>
+    </section>
+  </div>
+</app-shell>

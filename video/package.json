@@ -1,0 +1,26 @@
+{
+  "name": "kitchup-video",
+  "private": true,
+  "description": "Vidéo de démo KitchUp en motion design (Remotion)",
+  "scripts": {
+    "voice": "python scripts/voice.py",
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts KitchUp out/kitchup-demo.mp4",
+    "render:draft": "remotion render src/index.ts KitchUp out/kitchup-draft.mp4 --scale=0.5",
+    "still": "remotion still src/index.ts KitchUp out/still.png --frame=3200",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.250",
+    "@remotion/google-fonts": "^4.0.250",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "^4.0.250",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/three": "^0.187.0",
+    "typescript": "^5.6.3"
+  }
+}

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -8,8 +9,10 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   Sse,
 } from '@nestjs/common';
+import type {Response} from 'express';
 import {
   orderCreateCommandSchema,
   updateOrderStatusSchema,
@@ -33,9 +36,31 @@ export class OrdersController {
     private readonly orderAuth: OrderAuthorizationService,
   ) {}
 
+  /**
+   * État initial des commandes. L'en-tête `X-Event-Cursor` donne le dernier
+   * événement connu, lu AVANT la liste : un client long polling / SSE /
+   * WebSocket s'abonne à partir de ce curseur et ne rate (ni ne rejoue) rien.
+   */
   @Get()
-  list() {
-    return this.orderService.list();
+  async list(@Res({passthrough: true}) res: Response) {
+    const cursor = await this.orderService.latestEventId();
+    const orders = await this.orderService.list();
+    res.setHeader('X-Event-Cursor', String(cursor));
+    return orders;
+  }
+
+  /** Historique des ventes (tableau de bord) : réservé au responsable. */
+  @Get('history')
+  history(@CurrentUser() user: AuthenticatedUser, @Query('from') from?: string, @Query('to') to?: string) {
+    if (user.role !== 'manager') {
+      throw new ForbiddenException("L'historique est réservé au responsable");
+    }
+    const start = new Date(from ?? '');
+    const end = new Date(to ?? '');
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      throw new BadRequestException('Paramètres from / to attendus (dates ISO)');
+    }
+    return this.orderService.history(start, end);
   }
 
   /**

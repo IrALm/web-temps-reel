@@ -1,0 +1,134 @@
+/* Base de la vidéo + étiquettes HTML de la salle 3D (mêmes styles que floor.component.css). */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+:root {
+  --bg: #f4f5f8;
+  --surface: #fdfdfe;
+  --surface-2: #eef0f3;
+  --line: #dfe2e7;
+  --line-strong: #8a909b;
+  --fg: #23272f;
+  --muted: #5d6470;
+  --accent: #2f5aa0;
+  --accent-soft: #e3ebf8;
+  --accent-ink: #244a86;
+  --ok: #2f7a4f;
+  --warn: #8a6418;
+  --warn-soft: #fbefd6;
+  --shadow-sm: 0 1px 2px rgba(20, 26, 36, 0.08);
+}
+
+.floor-host {
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+}
+.floor-host .floor-canvas {
+  display: block;
+}
+.floor-host .floor-labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.floor-host .table-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px 3px 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.floor-host .table-label .tl-num {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 2px solid var(--line-strong);
+  font-size: 12px;
+}
+.floor-host .table-label[data-status='occupied'] .tl-num {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.floor-host .table-label[data-status='reserved'] .tl-num {
+  border-color: var(--warn);
+  border-style: dashed;
+  background: var(--warn-soft);
+}
+.floor-host .table-label .tl-meta {
+  color: var(--muted);
+}
+.floor-host .table-label .tl-orders {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: 11px;
+}
+.floor-host .zone-label {
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(35, 39, 47, 0.72);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.floor-host .actor-label,
+.floor-host .pass-label {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--line);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.floor-host .pass-label {
+  padding: 1px 6px;
+  background: var(--ok);
+  color: var(--bg);
+  box-shadow: none;
+}
+.floor-host .station-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(35, 39, 47, 0.72);
+  color: var(--bg);
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.floor-host .station-label span {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.floor-host .station-label b {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.floor-host .station-label[data-active='true'] {
+  background: var(--warn);
+}
+.floor-host .station-label[data-active='true'] b {
+  font-weight: 700;
+  opacity: 1;
+}

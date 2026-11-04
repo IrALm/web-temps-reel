@@ -9,23 +9,29 @@
       <span class="brand-text">{{ restaurant.name() || 'KitchUp' }}<small>Vue {{ roleLabel() }}</small></span>
     </a>
 
-    <a class="nav" routerLink="/orders" routerLinkActive="on" ariaCurrentWhenActive="page">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M9 12h6M9 16h4"/></svg>
+    <p class="nav-group" aria-hidden="true">Service</p>
+    <a class="nav" data-c="orders" routerLink="/orders" routerLinkActive="on" ariaCurrentWhenActive="page">
+      <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5M9.5 16h2.5"/></svg></span>
       <span>{{ ordersLabel() }}</span>
     </a>
-    <a class="nav" routerLink="/salle" routerLinkActive="on" ariaCurrentWhenActive="page">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
+    <a class="nav" data-c="floor" routerLink="/salle" routerLinkActive="on" ariaCurrentWhenActive="page">
+      <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle class="f" cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="4.6"/><rect x="10" y="2.6" width="4" height="2.6" rx="1"/><rect x="10" y="18.8" width="4" height="2.6" rx="1"/><rect x="2.6" y="10" width="2.6" height="4" rx="1"/><rect x="18.8" y="10" width="2.6" height="4" rx="1"/></svg></span>
       <span>Salle</span>
     </a>
-    <a class="nav" routerLink="/chat" routerLinkActive="on" ariaCurrentWhenActive="page">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <a class="nav" data-c="chat" routerLink="/chat" routerLinkActive="on" ariaCurrentWhenActive="page">
+      <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M4 4.5h10a2 2 0 0 1 2 2V12a2 2 0 0 1-2 2H8.5L5 16.8V14H4a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M4 4.5h10a2 2 0 0 1 2 2V12a2 2 0 0 1-2 2H8.5L5 16.8V14H4a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M19 9h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v2.6L15.6 18H12a2 2 0 0 1-1.7-1"/></svg></span>
       <span>Chat d'équipe</span>
       @if (chat.totalUnread()) {<span class="nav-badge" role="status" [attr.aria-label]="unreadLabel()">{{ chat.totalUnread() > 99 ? '99+' : chat.totalUnread() }}</span>}
     </a>
 
     @if (isManager()) {
-      <a class="nav" routerLink="/reglages" routerLinkActive="on" ariaCurrentWhenActive="page">
-        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <p class="nav-group" aria-hidden="true">Pilotage</p>
+      <a class="nav" data-c="dash" routerLink="/tableau-de-bord" routerLinkActive="on" ariaCurrentWhenActive="page">
+        <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="4" y="12" width="4" height="8" rx="1.2"/><rect class="f" x="10" y="7" width="4" height="13" rx="1.2"/><rect class="f" x="16" y="4" width="4" height="16" rx="1.2"/><rect x="4" y="12" width="4" height="8" rx="1.2"/><rect x="10" y="7" width="4" height="13" rx="1.2"/><rect x="16" y="4" width="4" height="16" rx="1.2"/></svg></span>
+        <span>Tableau de bord</span>
+      </a>
+      <a class="nav" data-c="settings" routerLink="/reglages" routerLinkActive="on" ariaCurrentWhenActive="page">
+        <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9.5M18.5 7H20M4 17h3.5M12.5 17H20"/><circle class="f" cx="16" cy="7" r="2.5"/><circle class="f" cx="10" cy="17" r="2.5"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg></span>
         <span>Réglages</span>
       </a>
     }
@@ -78,16 +84,22 @@
   </div>
 
   <nav class="tabbar" aria-label="Navigation principale">
-    <a routerLink="/orders" routerLinkActive="on" ariaCurrentWhenActive="page">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M16 5h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2"/><path d="M9 12h6M9 16h4"/></svg>
+    <a data-c="orders" routerLink="/orders" routerLinkActive="on" ariaCurrentWhenActive="page">
+      <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5M9.5 16h2.5"/></svg></span>
       {{ ordersLabel() }}
     </a>
-    <a routerLink="/salle" routerLinkActive="on" ariaCurrentWhenActive="page">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
+    @if (isManager()) {
+      <a data-c="dash" routerLink="/tableau-de-bord" routerLinkActive="on" ariaCurrentWhenActive="page">
+        <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect class="f" x="4" y="12" width="4" height="8" rx="1.2"/><rect class="f" x="10" y="7" width="4" height="13" rx="1.2"/><rect class="f" x="16" y="4" width="4" height="16" rx="1.2"/><rect x="4" y="12" width="4" height="8" rx="1.2"/><rect x="10" y="7" width="4" height="13" rx="1.2"/><rect x="16" y="4" width="4" height="16" rx="1.2"/></svg></span>
+        Stats
+      </a>
+    }
+    <a data-c="floor" routerLink="/salle" routerLinkActive="on" ariaCurrentWhenActive="page">
+      <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle class="f" cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="4.6"/><rect x="10" y="2.6" width="4" height="2.6" rx="1"/><rect x="10" y="18.8" width="4" height="2.6" rx="1"/><rect x="2.6" y="10" width="2.6" height="4" rx="1"/><rect x="18.8" y="10" width="2.6" height="4" rx="1"/></svg></span>
       Salle
     </a>
-    <a routerLink="/chat" routerLinkActive="on" ariaCurrentWhenActive="page">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    <a data-c="chat" routerLink="/chat" routerLinkActive="on" ariaCurrentWhenActive="page">
+      <span class="tile" aria-hidden="true"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M4 4.5h10a2 2 0 0 1 2 2V12a2 2 0 0 1-2 2H8.5L5 16.8V14H4a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M4 4.5h10a2 2 0 0 1 2 2V12a2 2 0 0 1-2 2H8.5L5 16.8V14H4a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M19 9h1a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v2.6L15.6 18H12a2 2 0 0 1-1.7-1"/></svg></span>
       Chat
       @if (chat.totalUnread()) {<span class="nav-badge" role="status" [attr.aria-label]="unreadLabel()">{{ chat.totalUnread() > 99 ? '99+' : chat.totalUnread() }}</span>}
     </a>

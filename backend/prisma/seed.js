@@ -43,27 +43,28 @@ async function main() {
   }
 
   // ------------------------------------------------------------ Carte
-  // Photos locales servies par le frontend (frontend/public/menu/) ou par
-  // l'API publique TheMealDB (autorisée par la CSP). Sans photo : pictogramme.
+  // Photos locales servies par le frontend (frontend/public/menu/, crédits
+  // dans CREDITS.md) : chaque plat de la démo a la sienne. Un plat ajouté
+  // sans photo s'affiche avec un pictogramme.
   const menuItems = [
-    {id: 'seed-salad', name: 'Salade César', price: 9, category: 'Entrées', stationId: 'froid', imageUrl: 'https://www.themealdb.com/images/media/meals/k29viq1585565980.jpg'},
+    {id: 'seed-salad', name: 'Salade César', price: 9, category: 'Entrées', stationId: 'froid', imageUrl: '/menu/salade-cesar.jpg'},
     {id: 'seed-mini-tacos', name: 'Mini tacos', price: 7, category: 'Entrées', stationId: 'chaud', imageUrl: '/menu/mini-tacos.jpg'},
-    {id: 'seed-soupe-oignon', name: "Soupe à l'oignon gratinée", price: 8.5, category: 'Entrées', stationId: 'chaud'},
-    {id: 'seed-oeufs-mayo', name: 'Œufs mayonnaise', price: 6.5, category: 'Entrées', stationId: 'froid'},
+    {id: 'seed-soupe-oignon', name: "Soupe à l'oignon gratinée", price: 8.5, category: 'Entrées', stationId: 'chaud', imageUrl: '/menu/soupe-oignon.jpg'},
+    {id: 'seed-oeufs-mayo', name: 'Œufs mayonnaise', price: 6.5, category: 'Entrées', stationId: 'froid', imageUrl: '/menu/oeufs-mayonnaise.jpg'},
     {id: 'seed-burger', name: 'Burger végétarien', price: 12.5, category: 'Plats', stationId: 'chaud', imageUrl: '/menu/burger-vegetarien.jpg'},
     {id: 'seed-burger-gourmet', name: 'Burger gourmet bacon-cheddar', price: 15, category: 'Plats', stationId: 'chaud', imageUrl: '/menu/burger-gourmet.jpg'},
     {id: 'seed-burger-poulet', name: 'Burger poulet', price: 13.5, category: 'Plats', stationId: 'chaud', imageUrl: '/menu/burger-poulet.jpg'},
     {id: 'seed-burger-frites', name: 'Burger maison & frites', price: 14, category: 'Plats', stationId: 'chaud', imageUrl: '/menu/burger-frites.jpg'},
     {id: 'seed-tacos-boeuf', name: 'Tacos bœuf', price: 11, category: 'Plats', stationId: 'chaud', imageUrl: '/menu/tacos-boeuf.jpg'},
-    {id: 'seed-entrecote', name: 'Entrecôte, frites maison', price: 22, category: 'Plats', stationId: 'chaud'},
-    {id: 'seed-saumon', name: 'Pavé de saumon, riz', price: 18, category: 'Plats', stationId: 'chaud'},
-    {id: 'seed-mousse', name: 'Mousse au chocolat', price: 6.5, category: 'Desserts', stationId: 'patisserie'},
-    {id: 'seed-tatin', name: 'Tarte Tatin, crème fraîche', price: 7.5, category: 'Desserts', stationId: 'patisserie'},
-    {id: 'seed-cafe-gourmand', name: 'Café gourmand', price: 8, category: 'Desserts', stationId: 'patisserie'},
+    {id: 'seed-entrecote', name: 'Entrecôte, frites maison', price: 22, category: 'Plats', stationId: 'chaud', imageUrl: '/menu/entrecote-frites.jpg'},
+    {id: 'seed-saumon', name: 'Pavé de saumon, riz', price: 18, category: 'Plats', stationId: 'chaud', imageUrl: '/menu/saumon-riz.jpg'},
+    {id: 'seed-mousse', name: 'Mousse au chocolat', price: 6.5, category: 'Desserts', stationId: 'patisserie', imageUrl: '/menu/mousse-chocolat.jpg'},
+    {id: 'seed-tatin', name: 'Tarte Tatin, crème fraîche', price: 7.5, category: 'Desserts', stationId: 'patisserie', imageUrl: '/menu/tarte-tatin.jpg'},
+    {id: 'seed-cafe-gourmand', name: 'Café gourmand', price: 8, category: 'Desserts', stationId: 'patisserie', imageUrl: '/menu/cafe-gourmand.jpg'},
     {id: 'seed-water', name: 'Eau gazeuse', price: 3, category: 'Boissons', stationId: 'bar', imageUrl: '/menu/eau-gazeuse.webp'},
-    {id: 'seed-limonade', name: 'Limonade maison', price: 4.5, category: 'Boissons', stationId: 'bar'},
-    {id: 'seed-vin-rouge', name: 'Verre de vin rouge', price: 6, category: 'Boissons', stationId: 'bar'},
-    {id: 'seed-cafe', name: 'Café', price: 2.5, category: 'Boissons', stationId: 'bar'},
+    {id: 'seed-limonade', name: 'Limonade maison', price: 4.5, category: 'Boissons', stationId: 'bar', imageUrl: '/menu/limonade.jpg'},
+    {id: 'seed-vin-rouge', name: 'Verre de vin rouge', price: 6, category: 'Boissons', stationId: 'bar', imageUrl: '/menu/vin-rouge.jpg'},
+    {id: 'seed-cafe', name: 'Café', price: 2.5, category: 'Boissons', stationId: 'bar', imageUrl: '/menu/cafe.jpg'},
   ];
   for (const {id, ...data} of menuItems) {
     await prisma.menuItem.upsert({where: {id}, update: data, create: {id, ...data}});
@@ -193,8 +194,162 @@ async function main() {
     }
   }
 
-  console.log('Seed terminé :', {users: users.length, menuItems: menuItems.length, levels: levels.length, tables: tables.length});
+  const history = await seedHistory(tables.map((t) => t.number));
+
+  console.log('Seed terminé :', {users: users.length, menuItems: menuItems.length, levels: levels.length, tables: tables.length, historyOrders: history});
   console.log('Mot de passe (en clair, démo uniquement) pour tous les comptes : password123');
+}
+
+
+// ------------------------------------------------------------ Historique des ventes
+// 60 jours de service (midi et soir) pour que le tableau de bord du
+// responsable ait des courbes, des heures de pointe et des comparaisons dès
+// le lancement de la démo. Généré jour par jour, de façon reproductible
+// (même graine = mêmes commandes) : un jour déjà présent n'est jamais
+// regénéré, et les jours manquants (démo relancée plus tard) sont complétés.
+// Aujourd'hui : seulement jusqu'à 20 minutes avant maintenant.
+// Heures « murales » du restaurant : fuseau DEMO_TZ (Europe/Paris par défaut).
+
+const HISTORY_DAYS = 60;
+const DEMO_TZ = process.env.DEMO_TZ || 'Europe/Paris';
+
+/** Plats tirés au hasard par catégorie, pondérés par leur popularité. */
+const HISTORY_MENU = {
+  entree: [['seed-salad', 5], ['seed-mini-tacos', 4], ['seed-soupe-oignon', 3], ['seed-oeufs-mayo', 2]],
+  plat: [
+    ['seed-burger-poulet', 7], ['seed-burger-gourmet', 6], ['seed-burger-frites', 6], ['seed-entrecote', 5],
+    ['seed-tacos-boeuf', 4], ['seed-saumon', 4], ['seed-burger', 3],
+  ],
+  dessert: [['seed-mousse', 5], ['seed-tatin', 4], ['seed-cafe-gourmand', 4]],
+  boisson: [['seed-limonade', 5], ['seed-water', 5], ['seed-vin-rouge', 6], ['seed-cafe', 4]],
+};
+
+/** Générateur pseudo-aléatoire déterministe (mulberry32). */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function pick(rand, weighted) {
+  const total = weighted.reduce((s, [, w]) => s + w, 0);
+  let r = rand() * total;
+  for (const [id, w] of weighted) if ((r -= w) <= 0) return id;
+  return weighted[weighted.length - 1][0];
+}
+
+/** Valeur gaussienne approchée (somme de 3 uniformes), centrée sur 0, écart-type ~1. */
+function gauss(rand) {
+  return (rand() + rand() + rand() - 1.5) * 2;
+}
+
+/** Décalage (minutes) du fuseau du restaurant à une date donnée. */
+function tzOffsetMinutes(date) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: DEMO_TZ,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  );
+  const asUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+  return Math.round((asUtc - date.getTime()) / 60000);
+}
+
+/** Date UTC correspondant à une heure murale (y, m, d, minutes depuis minuit) du restaurant. */
+function wallClock(y, m, d, minutes) {
+  const guess = new Date(Date.UTC(y, m, d, 0, minutes));
+  return new Date(guess.getTime() - tzOffsetMinutes(guess) * 60000);
+}
+
+/** Jour (y, m, d, jour de semaine) du restaurant pour une date, décalé de `shift` jours. */
+function wallDay(date, shift = 0) {
+  const local = new Date(date.getTime() + tzOffsetMinutes(date) * 60000);
+  const d = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + shift));
+  return {y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), dow: d.getUTCDay()};
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** Commandes d'une journée : volume selon le jour de la semaine, pics à 12 h 45 et 20 h 30. */
+function dayOrders(day, tableNumbers, until) {
+  const key = `${day.y}${pad2(day.m + 1)}${pad2(day.d)}`;
+  const rand = rng(Number(key));
+  // Lundi calme, week-end chargé (dimanche surtout le midi).
+  const lunchFactor = [1.25, 0.7, 0.9, 0.95, 1.0, 1.1, 1.2][day.dow];
+  const dinnerFactor = [0.75, 0.65, 0.85, 0.95, 1.1, 1.45, 1.55][day.dow];
+  const services = [
+    {count: Math.round(17 * lunchFactor * (0.85 + rand() * 0.3)), peak: 12 * 60 + 45, spread: 35, from: 11 * 60 + 45, to: 14 * 60 + 30},
+    {count: Math.round(27 * dinnerFactor * (0.85 + rand() * 0.3)), peak: 20 * 60 + 30, spread: 55, from: 18 * 60 + 45, to: 23 * 60},
+  ];
+  const waiters = ['seed-waiter', 'seed-waiter-2'];
+  const orders = [];
+  let n = 0;
+  for (const s of services) {
+    for (let i = 0; i < s.count; i++) {
+      const minutes = Math.min(s.to, Math.max(s.from, Math.round(s.peak + gauss(rand) * s.spread)));
+      const createdAt = wallClock(day.y, day.m, day.d, minutes);
+      const guests = 1 + Math.floor(rand() * rand() * 6);
+      const qty = new Map();
+      const add = (id) => qty.set(id, (qty.get(id) ?? 0) + 1);
+      for (let g = 0; g < guests; g++) {
+        if (rand() < 0.88) add(pick(rand, HISTORY_MENU.plat));
+        if (rand() < 0.38) add(pick(rand, HISTORY_MENU.entree));
+        if (rand() < (s.peak > 18 * 60 ? 0.42 : 0.3)) add(pick(rand, HISTORY_MENU.dessert));
+        if (rand() < 0.9) add(pick(rand, HISTORY_MENU.boisson));
+      }
+      if (!qty.size) add(pick(rand, HISTORY_MENU.plat));
+      const id = `hist-${key}-${pad2(n++)}`;
+      // Durée jusqu'au service (ou à l'annulation), plus longue en plein coup de feu.
+      const rush = Math.abs(minutes - s.peak) < s.spread ? 8 : 0;
+      const cancelled = rand() < 0.035;
+      const tableNumber = tableNumbers[Math.floor(rand() * tableNumbers.length)];
+      const waiterId = waiters[Math.floor(rand() * waiters.length)];
+      const serviceMinutes = cancelled ? 4 : 16 + rush + rand() * 14;
+      // Tirages faits avant ce filtre : les commandes d'un jour restent identiques quelle que soit l'heure.
+      if (createdAt > until) continue;
+      orders.push({
+        id,
+        tableNumber,
+        waiterId,
+        status: cancelled ? 'cancelled' : 'served',
+        createdAt,
+        updatedAt: new Date(createdAt.getTime() + serviceMinutes * 60000),
+        items: [...qty].map(([menuItemId, quantity]) => ({id: `${id}-${menuItemId}`, orderId: id, menuItemId, quantity, constraints: []})),
+      });
+    }
+  }
+  return {key, orders};
+}
+
+async function seedHistory(tableNumbers) {
+  const now = new Date();
+  const until = new Date(now.getTime() - 20 * 60000);
+  const existing = await prisma.order.findMany({where: {id: {startsWith: 'hist-'}}, select: {id: true}});
+  const doneDays = new Set(existing.map((o) => o.id.slice(5, 13)));
+  let created = 0;
+  for (let shift = -HISTORY_DAYS; shift <= 0; shift++) {
+    const day = wallDay(now, shift);
+    const {key, orders} = dayOrders(day, tableNumbers, until);
+    // Aujourd'hui est complété à chaque lancement (les commandes déjà là sont ignorées).
+    if ((doneDays.has(key) && shift !== 0) || !orders.length) continue;
+    const res = await prisma.order.createMany({data: orders.map(({items, ...o}) => o), skipDuplicates: true});
+    await prisma.orderItem.createMany({data: orders.flatMap((o) => o.items), skipDuplicates: true});
+    created += res.count;
+  }
+  return created;
 }
 
 main()

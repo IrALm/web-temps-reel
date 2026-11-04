@@ -25,8 +25,8 @@ import {AppShellComponent} from '../../shared/app-shell/app-shell.component';
 import {describeHttpError} from '../../shared/http-error';
 import {ModeSelectorComponent} from '../../shared/mode-selector/mode-selector.component';
 import {ORDER_STATUS_META} from '../../shared/order-status';
-import {OrderPhotoCarouselComponent} from '../../shared/order-photo-carousel/order-photo-carousel.component';
 import {PerformancePanelComponent} from '../../shared/performance-panel/performance-panel.component';
+import {ManagerOrdersComponent} from './manager-orders.component';
 
 /** Bornes du numéro de table, identiques au schéma serveur (orderSchema). */
 const TABLE_MIN = 1;
@@ -67,8 +67,8 @@ const byNewest = (a: OrderWithId, b: OrderWithId) => b.createdAt.localeCompare(a
     NgTemplateOutlet,
     AppShellComponent,
     ModeSelectorComponent,
-    OrderPhotoCarouselComponent,
     PerformancePanelComponent,
+    ManagerOrdersComponent,
   ],
   templateUrl: './orders-board.component.html',
   styleUrl: './orders-board.component.css',
@@ -99,6 +99,8 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   /** Heure courante, rafraîchie chaque seconde (chronos de la cuisine, « il y a … »). */
   protected readonly now = signal(Date.now());
   private readonly waiterNames = signal<Record<string, string>>({});
+  /** Noms des serveurs (pour la vue du responsable). */
+  protected readonly names = this.waiterNames.asReadonly();
 
   protected readonly role = computed(() => this.auth.user()?.role);
   protected readonly pageTitle = computed(() => {
@@ -168,30 +170,6 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
 
   /** Vue Responsable : une carte par table, en grille ; les commandes d'une
    * même table restent groupées à l'intérieur de sa carte. */
-  protected readonly tableGroups = computed(() => {
-    const groups = new Map<number, OrderWithId[]>();
-    for (const order of this.realtime.orders()) {
-      const list = groups.get(order.tableNumber);
-      if (list) {
-        list.push(order);
-      } else {
-        groups.set(order.tableNumber, [order]);
-      }
-    }
-    return [...groups.entries()]
-      .map(([tableNumber, orders]) => ({tableNumber, orders: orders.sort(byNewest)}))
-      .sort((a, b) => a.tableNumber - b.tableNumber);
-  });
-  protected readonly countActive = computed(
-    () =>
-      this.realtime
-        .orders()
-        .filter((o) => o.status === 'pending' || o.status === 'in_preparation' || o.status === 'ready').length,
-  );
-  protected readonly countServed = computed(() => this.served().length);
-  protected readonly countCancelled = computed(
-    () => this.realtime.orders().filter((o) => o.status === 'cancelled').length,
-  );
 
   // ------------------------------------------------ Prise de commande (serveur)
   // `<input type="number">` + ngModel lie une valeur numérique (ou `null`

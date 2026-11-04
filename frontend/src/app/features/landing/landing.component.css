@@ -45,8 +45,8 @@
 .links a {
   padding: 8px 12px;
   border-radius: 8px;
-  color: var(--muted);
-  font-weight: 500;
+  color: var(--fg);
+  font-weight: 700;
   text-decoration: none;
 }
 .links a:hover {
@@ -88,8 +88,6 @@ h1 {
 }
 .lead {
   margin: 20px 0 0;
-  font-size: 18px;
-  color: var(--muted);
   max-width: 52ch;
 }
 .hero-cta {
@@ -165,7 +163,9 @@ h1 {
 }
 .ticket p {
   margin: 4px 12px;
+  font-size: 15px;
   font-weight: 500;
+  color: var(--fg);
 }
 .ticket p span {
   font-family: var(--font-mono);
@@ -263,6 +263,93 @@ h1 {
   text-align: center;
 }
 
+/* ------------------------------------------------ Vidéo de démo */
+.video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--r-lg, 16px);
+  overflow: hidden;
+  background: #0b0f15;
+  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+}
+.video-frame iframe,
+.video-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.video-poster {
+  display: block;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+}
+.video-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.video-poster:hover img {
+  transform: scale(1.02);
+}
+.video-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin: -44px 0 0 -44px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 12px 30px rgb(0 0 0 / 0.35);
+  transition: transform 0.2s ease;
+}
+.video-play svg {
+  width: 38px;
+  height: 38px;
+  margin-left: 5px;
+  fill: var(--on-accent);
+}
+.video-poster:hover .video-play,
+.video-poster:focus-visible .video-play {
+  transform: scale(1.08);
+}
+.video-poster:focus-visible {
+  outline: 3px solid var(--fg);
+  outline-offset: -3px;
+}
+.video-meta {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgb(15 19 25 / 0.8);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.video-note {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.video-note a {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .video-poster img,
+  .video-play {
+    transition: none;
+  }
+}
+
 /* ------------------------------------------------ Sections */
 .section {
   max-width: 1200px;
@@ -289,8 +376,6 @@ h1 {
 }
 .section-lead {
   margin: -14px 0 28px;
-  color: var(--muted);
-  font-size: 17px;
   max-width: 62ch;
 }
 .roles,
@@ -341,7 +426,6 @@ h1 {
 .inst p,
 .flow p {
   margin: 0;
-  color: var(--muted);
 }
 .logo-strip {
   display: flex;

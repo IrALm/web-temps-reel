@@ -38,6 +38,10 @@ const ALLOWED_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 /** Délai pendant lequel le serveur peut annuler un « servie » (30 s affichées + marge réseau). */
 export const UNDO_SERVED_MS = 35_000;
 
+/** Fenêtre du « service en cours » renvoyée par `list()`. */
+const SERVICE_WINDOW_MS = 18 * 60 * 60 * 1000;
+const HISTORY_MAX_MS = 70 * 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class OrderService {
   constructor(
@@ -45,11 +49,61 @@ export class OrderService {
     private readonly eventLog: EventLogService,
   ) {}
 
+  /**
+   * Commandes du service en cours : les 18 dernières heures, plus toute
+   * commande encore active. C'est ce que reçoivent la cuisine, la salle et
+   * les 5 modes temps réel (le polling la recharge toutes les 4 s) :
+   * l'historique, lui, passe par `history()`.
+   */
   list() {
     return this.prisma.order.findMany({
+      where: {
+        OR: [
+          {createdAt: {gte: new Date(Date.now() - SERVICE_WINDOW_MS)}},
+          {status: {in: ['pending', 'in_preparation', 'ready']}},
+        ],
+      },
       include: {items: true},
       orderBy: {createdAt: 'desc'},
     });
+  }
+
+  /** Identifiant du dernier événement enregistré (0 si aucun). */
+  async latestEventId(): Promise<number> {
+    const agg = await this.prisma.event.aggregate({_max: {id: true}});
+    return agg._max.id ?? 0;
+  }
+
+  /**
+   * Historique compact pour le tableau de bord du responsable : commandes
+   * passées entre `from` (inclus) et `to` (exclu), plage limitée à 70 jours.
+   */
+  async history(from: Date, to: Date) {
+    if (!(from < to) || to.getTime() - from.getTime() > HISTORY_MAX_MS) {
+      throw new BadRequestException('Période invalide (70 jours au plus)');
+    }
+    const orders = await this.prisma.order.findMany({
+      where: {createdAt: {gte: from, lt: to}},
+      select: {
+        id: true,
+        tableNumber: true,
+        waiterId: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
+        items: {select: {menuItemId: true, quantity: true}},
+      },
+      orderBy: {createdAt: 'asc'},
+    });
+    return orders.map((o) => ({
+      id: o.id,
+      tableNumber: o.tableNumber,
+      waiterId: o.waiterId,
+      status: o.status,
+      createdAt: o.createdAt.toISOString(),
+      updatedAt: o.updatedAt.toISOString(),
+      items: o.items.map((i) => ({menuItemId: i.menuItemId, quantity: i.quantity, constraints: []})),
+    }));
   }
 
   async create(input: CreateOrderInput) {

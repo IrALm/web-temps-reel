@@ -38,6 +38,14 @@ export type FloorSceneOptions = {
   reducedMotion: boolean;
   /** Thème de l'interface au démarrage (fond et sol de la scène). */
   dark?: boolean;
+  /**
+   * Horloge pilotée de l'extérieur (rendu vidéo image par image) : pas de
+   * boucle d'animation, le temps n'avance que par `advance()`, et la caméra
+   * ne répond pas à la souris.
+   */
+  manualClock?: boolean;
+  /** Taille fixe du rendu (vidéo) ; sinon celle de l'élément hôte, suivie au redimensionnement. */
+  size?: {width: number; height: number};
 };
 
 // Mêmes repères que l'interface : libre neutre, occupée = accent, réservée = ambre.
@@ -176,6 +184,8 @@ export class FloorScene {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
   private readonly clock = new THREE.Clock();
+  /** Temps de la simulation (ms) : avance avec les images, réelles ou pilotées. */
+  private simMs = 0;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
   private readonly resizeObserver: ResizeObserver;
@@ -224,10 +234,14 @@ export class FloorScene {
     private readonly host: HTMLElement,
     private readonly options: FloorSceneOptions,
   ) {
-    const {clientWidth: width, clientHeight: height} = host;
+    const {width, height} = options.size ?? {width: host.clientWidth, height: host.clientHeight};
     const small = width < 700;
 
-    this.renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: options.manualClock ?? false,
+    });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.5 : 2));
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = true;
@@ -282,7 +296,40 @@ export class FloorScene {
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(host);
 
-    this.renderer.setAnimationLoop(() => this.tick());
+    if (options.manualClock) {
+      this.controls.enabled = false;
+    } else {
+      this.renderer.setAnimationLoop(() => this.tick());
+    }
+  }
+
+  /** Horloge pilotée : fait avancer la simulation de `seconds` (sans dessiner). */
+  advance(seconds: number): void {
+    this.step(seconds);
+  }
+
+  /** Horloge pilotée : dessine l'image courante. */
+  renderFrame(): void {
+    this.renderer.render(this.scene, this.camera);
+    this.labelRenderer.render(this.scene, this.camera);
+  }
+
+  /** Place la caméra (position, point visé), en `durationMs` ou d'un coup. */
+  setView(position: [number, number, number], target: [number, number, number], durationMs = 0): void {
+    const pos = new THREE.Vector3(...position);
+    const tgt = new THREE.Vector3(...target);
+    if (durationMs <= 0) {
+      this.flyTo(pos, tgt, true);
+      return;
+    }
+    this.cameraTween = {
+      fromPos: this.camera.position.clone(),
+      toPos: pos,
+      fromTarget: this.controls.target.clone(),
+      toTarget: tgt,
+      start: this.simMs,
+      duration: durationMs,
+    };
   }
 
   // ------------------------------------------------------------ API publique
@@ -322,7 +369,7 @@ export class FloorScene {
       const animate = !initial && !!entry && this.canAnimate(entry);
       let rec = this.orders.get(o.id);
       if (!rec) {
-        rec = {data: o, ticketShown: true, ticket: null, plate: null, readyAt: performance.now()};
+        rec = {data: o, ticketShown: true, ticket: null, plate: null, readyAt: this.simMs};
         this.orders.set(o.id, rec);
         if (o.status === 'pending' && animate && entry) {
           rec.ticketShown = false;
@@ -338,7 +385,7 @@ export class FloorScene {
       rec.data = o;
       if (previous === o.status) continue;
       if (o.status === 'ready') {
-        rec.readyAt = performance.now();
+        rec.readyAt = this.simMs;
         this.putOnPass(rec, animate && previous !== 'served');
       } else if (o.status === 'served') {
         if (animate && entry && rec.plate) {
@@ -492,9 +539,14 @@ export class FloorScene {
   // ------------------------------------------------------------ Boucle
 
   private tick(): void {
-    const dt = Math.min(this.clock.getDelta(), 0.1);
-    const t = this.clock.elapsedTime;
-    const now = performance.now();
+    this.step(Math.min(this.clock.getDelta(), 0.1));
+    this.renderFrame();
+  }
+
+  private step(dt: number): void {
+    this.simMs += dt * 1000;
+    const t = this.simMs / 1000;
+    const now = this.simMs;
 
     if (this.cameraTween) {
       const k = Math.min(1, (now - this.cameraTween.start) / this.cameraTween.duration);
@@ -534,9 +586,6 @@ export class FloorScene {
       for (const rig of this.stations) rig.tick(this.options.reducedMotion ? 0 : t);
       this.animatePass(dt, t);
     }
-
-    this.renderer.render(this.scene, this.camera);
-    this.labelRenderer.render(this.scene, this.camera);
   }
 
   /** Fait avancer un personnage : marche le long du chemin, attente, actions. */
@@ -952,7 +1001,7 @@ export class FloorScene {
       toPos: position,
       fromTarget: this.controls.target.clone(),
       toTarget: target,
-      start: performance.now(),
+      start: this.simMs,
       duration: 750,
     };
   }
@@ -966,6 +1015,7 @@ export class FloorScene {
   }
 
   private resize(): void {
+    if (this.options.size) return;
     const {clientWidth: width, clientHeight: height} = this.host;
     if (!width || !height) return;
     this.camera.aspect = width / height;

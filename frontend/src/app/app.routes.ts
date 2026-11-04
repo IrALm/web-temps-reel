@@ -5,7 +5,7 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'KitchUp — la cuisine connectée',
+    title: 'KitchUp · La cuisine connectée',
     loadComponent: () => import('./features/landing/landing.component').then((m) => m.LandingComponent),
   },
   {
@@ -19,6 +19,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () =>
       import('./features/orders/orders-board.component').then((m) => m.OrdersBoardComponent),
+  },
+  {
+    path: 'tableau-de-bord',
+    title: 'Tableau de bord · KitchUp',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
   {
     path: 'salle',

@@ -71,29 +71,154 @@
   font-size: 12px;
   color: var(--muted);
 }
+/* ---- Navigation : une tuile colorée par rubrique ----
+   Teintes choisies à la main, une par rubrique, plus claires en mode sombre.
+   Icône en deux tons : trait net + remplissage léger de la même teinte. */
+.nav,
+.tabbar a {
+  --c: #475569;
+}
+.nav[data-c='orders'],
+.tabbar a[data-c='orders'] {
+  --c: #c2410c;
+}
+.nav[data-c='dash'],
+.tabbar a[data-c='dash'] {
+  --c: #2563eb;
+}
+.nav[data-c='floor'],
+.tabbar a[data-c='floor'] {
+  --c: #0f7f57;
+}
+.nav[data-c='chat'],
+.tabbar a[data-c='chat'] {
+  --c: #7c3aed;
+}
+@media (prefers-color-scheme: dark) {
+  :host-context(:root:not([data-theme='light'])) .nav,
+  :host-context(:root:not([data-theme='light'])) .tabbar a {
+    --c: #94a3b8;
+    /* Tuile active claire en mode sombre : icône foncée. */
+    --on-c: #10151c;
+  }
+  :host-context(:root:not([data-theme='light'])) [data-c='orders'] {
+    --c: #fb923c;
+  }
+  :host-context(:root:not([data-theme='light'])) [data-c='dash'] {
+    --c: #60a5fa;
+  }
+  :host-context(:root:not([data-theme='light'])) [data-c='floor'] {
+    --c: #34d399;
+  }
+  :host-context(:root:not([data-theme='light'])) [data-c='chat'] {
+    --c: #a78bfa;
+  }
+}
+:host-context(:root[data-theme='dark']) .nav,
+:host-context(:root[data-theme='dark']) .tabbar a {
+  --c: #94a3b8;
+  --on-c: #10151c;
+}
+:host-context(:root[data-theme='dark']) [data-c='orders'] {
+  --c: #fb923c;
+}
+:host-context(:root[data-theme='dark']) [data-c='dash'] {
+  --c: #60a5fa;
+}
+:host-context(:root[data-theme='dark']) [data-c='floor'] {
+  --c: #34d399;
+}
+:host-context(:root[data-theme='dark']) [data-c='chat'] {
+  --c: #a78bfa;
+}
+
+.nav-group {
+  margin: 14px 10px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
 .nav {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 0 10px;
-  border-radius: 8px;
-  color: var(--muted);
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 10px 0 8px;
+  border-radius: 12px;
+  color: var(--fg);
   font-weight: 500;
   text-decoration: none;
+  transition: background 0.15s ease;
 }
 .nav:hover {
-  color: var(--fg);
-  background: var(--line);
+  background: color-mix(in oklch, var(--c) 8%, var(--surface-2));
+}
+.nav:hover .tile {
+  transform: translateY(-1px);
 }
 .nav.on {
   background: var(--surface);
-  color: var(--fg);
-  font-weight: 600;
-  box-shadow: var(--shadow-sm);
+  font-weight: 700;
+  box-shadow: var(--shadow-sm), 0 0 0 1px color-mix(in oklch, var(--c) 22%, transparent);
 }
-.nav.on svg {
-  color: var(--accent);
+/* Repère discret de la rubrique active, côté gauche. */
+.nav.on::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 12px;
+  bottom: 12px;
+  width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--c);
+}
+.tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: var(--c);
+  background: color-mix(in oklch, var(--c) 14%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--c) 22%, transparent);
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+.nav.on .tile,
+.tabbar a.on .tile {
+  color: var(--on-c, #fff);
+  background: var(--c);
+  box-shadow: 0 2px 6px color-mix(in oklch, var(--c) 35%, transparent);
+}
+.ni {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ni .f {
+  fill: currentColor;
+  fill-opacity: 0.22;
+  stroke: none;
+}
+.on .ni .f {
+  fill-opacity: 0.3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav,
+  .tile {
+    transition: none;
+  }
+  .nav:hover .tile {
+    transform: none;
+  }
 }
 .side-foot {
   margin-top: auto;
@@ -206,7 +331,9 @@
   }
   .tabbar {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    /* Une colonne par onglet (3, ou 4 avec le tableau de bord du responsable). */
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     border-top: 1px solid var(--line);
     background: var(--surface);
     padding: 6px 4px max(8px, env(safe-area-inset-bottom));
@@ -223,10 +350,19 @@
     text-decoration: none;
     border-radius: 10px;
   }
-  .tabbar a.on {
-    color: var(--accent-ink);
+  .tabbar a {
+    position: relative;
   }
-  .tabbar a.on svg {
-    color: var(--accent);
+  .tabbar a.on {
+    color: var(--fg);
+  }
+  .tabbar .tile {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+  .tabbar .ni {
+    width: 18px;
+    height: 18px;
   }
 }

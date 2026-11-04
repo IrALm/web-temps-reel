@@ -20,6 +20,22 @@ export class OrdersApiService {
     return firstValueFrom(this.http.get<OrderWithId[]>(`${API_BASE_URL}/orders`));
   }
 
+  /** Liste + curseur du dernier événement (en-tête `X-Event-Cursor`) : point de départ d'un flux. */
+  async snapshot(): Promise<{orders: OrderWithId[]; cursor: number}> {
+    const res = await firstValueFrom(this.http.get<OrderWithId[]>(`${API_BASE_URL}/orders`, {observe: 'response'}));
+    const cursor = Number(res.headers.get('X-Event-Cursor'));
+    return {orders: res.body ?? [], cursor: Number.isFinite(cursor) ? cursor : 0};
+  }
+
+  /** Historique (tableau de bord, responsable) : commandes créées entre `from` (inclus) et `to` (exclu). */
+  history(from: Date, to: Date): Promise<OrderWithId[]> {
+    return firstValueFrom(
+      this.http.get<OrderWithId[]>(`${API_BASE_URL}/orders/history`, {
+        params: {from: from.toISOString(), to: to.toISOString()},
+      }),
+    );
+  }
+
   create(input: Omit<CreateOrder, 'waiterId'>): Promise<OrderWithId> {
     return firstValueFrom(
       this.http.post<OrderWithId>(`${API_BASE_URL}/orders`, input),

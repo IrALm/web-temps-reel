@@ -1,4 +1,4 @@
-import {Component, inject} from '@angular/core';
+import {Component, inject, signal} from '@angular/core';
 import {RouterLink} from '@angular/router';
 import {AuthService} from '../../core/services/auth.service';
 import {ThemeService} from '../../core/services/theme.service';
@@ -15,6 +15,8 @@ export class LandingComponent {
   protected readonly auth = inject(AuthService);
   protected readonly theme = inject(ThemeService);
   protected readonly year = new Date().getFullYear();
+  /** Le lecteur YouTube n'est chargé qu'au clic sur la miniature. */
+  protected readonly videoPlaying = signal(false);
 
   protected readonly steps = [
     {title: 'Commande', text: 'Le serveur prend la commande sur son téléphone, précisions comprises (« sans oignon », « bien cuit »).'},

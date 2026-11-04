@@ -78,6 +78,19 @@
   --r-lg: 16px;
   --tap: 44px;
 
+  /* Texte courant (paragraphes) : le style de l'accroche de la page
+     d'accueil, repris dans toute l'app. */
+  --text-body: 18px;
+  --text-body-lh: 1.55;
+  --text-body-color: var(--muted);
+
+  /* Graphiques (tableau de bord) : palette catégorielle validée (daltonisme,
+     contraste), ordre fixe, une teinte par catégorie, jamais recyclée. */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+
   color-scheme: light;
 }
 
@@ -107,6 +120,10 @@
     --scrim: oklch(0 0 0 / 0.55);
     --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.3);
     --shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 10px 30px oklch(0 0 0 / 0.3);
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
     color-scheme: dark;
   }
 }
@@ -135,6 +152,10 @@
   --scrim: oklch(0 0 0 / 0.55);
   --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.3);
   --shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 10px 30px oklch(0 0 0 / 0.3);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
   color-scheme: dark;
 }
 
@@ -170,6 +191,17 @@ h4 {
   letter-spacing: -0.01em;
   text-wrap: balance;
   margin: 0;
+}
+
+/* Texte courant : IBM Plex Sans, 18 px, gris doux, interligne aéré.
+   Les textes secondaires d'un composant (méta-infos, sous-titres compacts)
+   gardent leur propre taille, définie dans leur feuille de style. */
+p {
+  font-family: var(--font-ui);
+  font-size: var(--text-body);
+  font-weight: 400;
+  line-height: var(--text-body-lh);
+  color: var(--text-body-color);
 }
 
 a {

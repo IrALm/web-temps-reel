@@ -5,6 +5,7 @@
       <span>KitchUp</span>
     </a>
     <nav class="links" aria-label="Sections">
+      <a href="#video">Vidéo</a>
       <a href="#fonctionnalites">Fonctionnalités</a>
       <a href="#parcours">Le parcours</a>
       <a href="#installer">Installer</a>
@@ -44,7 +45,7 @@
           </a>
           <app-install-prompt variant="hero" />
         </div>
-        <p class="demo-note">Démo : une brasserie sur trois niveaux, 28 tables et 4 postes de cuisine. Comptes affichés sur la page de connexion.</p>
+        <p class="demo-note">Démo : une brasserie sur plusieurs niveaux, avec sa salle, son bar, sa terrasse et ses postes de cuisine. Comptes affichés sur la page de connexion.</p>
       </div>
 
       <div class="hero-visual" aria-hidden="true">
@@ -65,6 +66,34 @@
           <div class="ph-cta">Marquer servie</div>
         </div>
       </div>
+    </section>
+
+    <!-- ============================================== Vidéo de démo -->
+    <!-- Façade : seule la miniature (servie par le site) s'affiche ; le lecteur
+         YouTube, sans cookies, ne se charge qu'au clic. -->
+    <section class="section" id="video" aria-labelledby="v-title">
+      <h2 id="v-title">KitchUp en action</h2>
+      <p class="section-lead">Deux minutes et demie pour suivre une commande, du téléphone du serveur à la table, en passant par la cuisine et la salle en 3D.</p>
+      <div class="video-frame">
+        @if (videoPlaying()) {
+          <iframe
+            src="https://www.youtube-nocookie.com/embed/TXPQmdtpRM4?autoplay=1&amp;rel=0&amp;hl=fr&amp;cc_lang_pref=fr"
+            title="KitchUp en action : vidéo de démonstration"
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen
+          ></iframe>
+        } @else {
+          <button type="button" class="video-poster" (click)="videoPlaying.set(true)" aria-label="Lire la vidéo de démonstration de KitchUp (2 min 26)">
+            <img src="/video/kitchup-demo-poster.jpg" alt="" width="1280" height="720" loading="lazy" decoding="async" />
+            <span class="video-play" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+            </span>
+            <span class="video-meta" aria-hidden="true">Voir la démo · 2:26</span>
+          </button>
+        }
+      </div>
+      <p class="video-note">Lecture via YouTube. <a href="https://youtu.be/TXPQmdtpRM4" target="_blank" rel="noopener">Ouvrir sur YouTube</a></p>
     </section>
 
     <!-- ============================================== Rôles -->
@@ -171,14 +200,14 @@
       <img src="/brand/kitchup-mark.svg" alt="" width="96" height="96" />
       <div>
         <h2 id="d-title">Essayez avec la Brasserie du Marché</h2>
-        <p>Trois niveaux, 28 tables, 4 postes de cuisine et un service déjà en cours. Connectez-vous comme serveur, cuisinier ou responsable.</p>
+        <p>Plusieurs niveaux, une salle en 3D, des postes de cuisine et un service déjà en cours. Connectez-vous comme serveur, cuisinier ou responsable.</p>
       </div>
       <a class="btn big light" routerLink="/login">Voir la démo</a>
     </section>
   </main>
 
   <footer class="foot">
-    <span><img src="/brand/kitchup-mark.svg" alt="" width="24" height="24" /> KitchUp · la cuisine connectée</span>
+    <span><img src="/brand/kitchup-mark.svg" alt="" width="24" height="24" /> KitchUp · La cuisine connectée</span>
     <span>© {{ year }}</span>
   </footer>
 </div>

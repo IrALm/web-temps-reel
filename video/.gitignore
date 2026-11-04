@@ -1,0 +1,6 @@
+node_modules/
+out/
+# Générés par scripts/voice.py (relancer le script pour les recréer).
+public/voice/
+# Musique de fond (fichier local, droits propres à chacun).
+public/music.mp3
