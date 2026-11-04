@@ -12,7 +12,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import type {Subscription} from 'rxjs';
 import type {RestaurantTable} from '@resto/shared';
 import {AuthService} from '../../core/services/auth.service';
 import {FloorStateService} from '../../core/services/floor-state.service';
@@ -23,7 +22,7 @@ import {AppShellComponent} from '../../shared/app-shell/app-shell.component';
 import {type MenuItemWithId, MenuApiService} from '../../core/services/menu-api.service';
 import type {OrderWithId} from '../../core/services/orders-api.service';
 import {UsersApiService} from '../../core/services/users-api.service';
-import type {FloorScene, TableVisual} from './floor-scene';
+import type {FloorScene, OrderVisual, TableVisual} from './floor-scene';
 import {TablePanelComponent, ZONE_LABELS} from './table-panel.component';
 
 const ACTIVE = new Set(['pending', 'in_preparation', 'ready']);
@@ -69,7 +68,6 @@ export class FloorComponent implements OnDestroy {
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('sceneHost');
   private scene: FloorScene | null = null;
-  private eventsSub: Subscription | null = null;
 
   protected readonly statusLabels = TABLE_STATUS_LABELS;
   protected readonly selected = signal<number | null>(null);
@@ -186,6 +184,24 @@ export class FloorComponent implements OnDestroy {
     }));
   });
 
+  /**
+   * Commandes de l'occupation en cours de chaque table, avec le poste de
+   * chaque plat : la scène en déduit tickets, cuisiniers actifs, assiettes
+   * sur la passe et trajets des serveurs.
+   */
+  private readonly orderVisuals = computed<OrderVisual[]>(() => {
+    const stationOf = new Map(this.menu().map((m) => [m.id, m.stationId ?? '']));
+    const orders = this.state.orders();
+    return this.state.tables().flatMap((t) =>
+      ordersOfTable(t, orders).map((o) => ({
+        id: o.id,
+        table: o.tableNumber,
+        status: o.status,
+        stations: o.items.map((i) => stationOf.get(i.menuItemId) ?? ''),
+      })),
+    );
+  });
+
   constructor() {
     this.state.connect();
     void this.menuApi.list().then((m) => this.menu.set(m));
@@ -195,10 +211,19 @@ export class FloorComponent implements OnDestroy {
 
     afterNextRender(() => void this.initScene());
 
-    // La scène suit l'état (création des tables, couleurs, convives…).
+    // La scène suit l'état : tables d'abord (clients), puis commandes (serveurs,
+    // cuisine). Rien avant le premier chargement complet, pour que l'état
+    // initial s'affiche tel quel au lieu d'être joué comme une rafale d'événements.
     effect(() => {
       const visuals = this.visuals();
-      if (this.sceneReady()) this.scene?.update(visuals);
+      const orders = this.orderVisuals();
+      if (!this.sceneReady() || !this.state.loaded()) return;
+      this.scene?.update(visuals);
+      this.scene?.setOrders(orders);
+    });
+    effect(() => {
+      const stations = this.restaurant.stations();
+      if (this.sceneReady()) this.scene?.setStations(stations);
     });
     effect(() => {
       const selected = this.selected();
@@ -240,7 +265,6 @@ export class FloorComponent implements OnDestroy {
   ngOnDestroy(): void {
     for (const timer of this.announceTimers.values()) clearTimeout(timer);
     if (this.bannerTimer) clearTimeout(this.bannerTimer);
-    this.eventsSub?.unsubscribe();
     this.scene?.dispose();
     this.scene = null;
     this.state.disconnect();
@@ -321,12 +345,6 @@ export class FloorComponent implements OnDestroy {
       });
     });
     this.sceneReady.set(true);
-    this.eventsSub = this.state.events.subscribe((event) => {
-      if (event.kind !== 'order') return;
-      // Nouvelle commande : un serveur va la prendre à table ; commande servie : il l'apporte.
-      if (event.status === 'pending') this.scene?.sendWaiter(event.table, 'take-order');
-      if (event.status === 'served') this.scene?.sendWaiter(event.table, 'deliver');
-    });
   }
 }
 

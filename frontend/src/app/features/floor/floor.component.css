@@ -66,8 +66,10 @@
 /* ------------------------------------------------------- Scène */
 .stage {
   position: relative;
-  flex: 1;
-  min-height: 380px;
+  /* Vue d'ensemble large par défaut : toute la salle et ses interactions
+     tiennent à l'écran ; la liste des tables reste dessous. */
+  flex: none;
+  height: max(480px, calc(100dvh - 190px));
   border-radius: var(--r-lg);
   overflow: hidden;
   border: 1px solid var(--line);
@@ -173,6 +175,56 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+/* Personnel : mission en cours au-dessus du serveur, charge de chaque poste. */
+.scene-host ::ng-deep .actor-label,
+.scene-host ::ng-deep .pass-label {
+  pointer-events: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--line);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.scene-host ::ng-deep .pass-label {
+  padding: 1px 6px;
+  background: var(--ok);
+  color: var(--bg);
+  box-shadow: none;
+}
+.scene-host ::ng-deep .station-label {
+  pointer-events: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--fg) 72%, transparent);
+  color: var(--bg);
+  font-size: 11px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.scene-host ::ng-deep .station-label span {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.scene-host ::ng-deep .station-label b {
+  font-weight: 500;
+  opacity: 0.85;
+}
+.scene-host ::ng-deep .station-label[data-active='true'] {
+  background: var(--warn);
+  color: var(--bg);
+}
+.scene-host ::ng-deep .station-label[data-active='true'] b {
+  font-weight: 700;
+  opacity: 1;
 }
 
 /* ------------------------------------------------------- Calques sur la scène */
@@ -314,7 +366,7 @@
     flex: none;
   }
   .stage {
-    min-height: 58vh;
+    height: max(380px, 68dvh);
   }
   .hint {
     display: none;

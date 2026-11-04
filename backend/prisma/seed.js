@@ -78,7 +78,8 @@ async function main() {
   const zones = [
     {key: 'salle', label: 'Salle', levelId: 'rdc', position: 0},
     {key: 'bar', label: 'Bar', levelId: 'rdc', position: 1},
-    {key: 'terrasse', label: 'Terrasse', levelId: 'rdc', position: 2},
+    {key: 'banquettes', label: 'Banquettes', levelId: 'rdc', position: 2},
+    {key: 'terrasse', label: 'Terrasse', levelId: 'rdc', position: 3},
     {key: 'salle-etage', label: "Salle de l'étage", levelId: 'etage-1', position: 0},
     {key: 'salon', label: 'Salon privé', levelId: 'etage-1', position: 1},
     {key: 'rooftop', label: 'Rooftop', levelId: 'rooftop', position: 0},
@@ -92,19 +93,31 @@ async function main() {
 
   // ------------------------------------------------------------ Tables
   // Plan en mètres, chaque niveau fait 22 m × 16 m centré sur l'origine.
-  // RDC : cuisine au fond (z < 0), terrasse devant (z > 3,4), bar à droite.
+  // RDC : cuisine ouverte et passe au fond (z < -4,6), toilettes au fond à
+  // gauche, bar au fond à droite, tables le long des baies à gauche, grande
+  // table partagée au centre, banquettes contre le mur de droite, façade
+  // vitrée avec entrée en z = 4,6 et terrasse sur la rue devant.
   const tables = [
-    {number: 1, capacity: 4, zone: 'salle', shape: 'round', x: -6, z: -3},
-    {number: 2, capacity: 4, zone: 'salle', shape: 'round', x: -2, z: -3},
-    {number: 3, capacity: 6, zone: 'salle', shape: 'rect', x: 2.5, z: -3},
-    {number: 4, capacity: 2, zone: 'salle', shape: 'square', x: -6, z: 0.8},
-    {number: 5, capacity: 2, zone: 'salle', shape: 'square', x: -2, z: 0.8},
-    {number: 6, capacity: 8, zone: 'salle', shape: 'rect', x: 2.5, z: 0.8},
-    {number: 7, capacity: 2, zone: 'bar', shape: 'square', x: 8.2, z: -3.2},
-    {number: 8, capacity: 2, zone: 'bar', shape: 'square', x: 8.2, z: -0.4},
-    {number: 9, capacity: 4, zone: 'terrasse', shape: 'round', x: -6, z: 5.6},
-    {number: 10, capacity: 4, zone: 'terrasse', shape: 'round', x: -1.5, z: 5.6},
-    {number: 11, capacity: 6, zone: 'terrasse', shape: 'rect', x: 3.5, z: 5.6},
+    {number: 1, capacity: 4, zone: 'salle', shape: 'round', x: -6.4, z: -2.0},
+    {number: 2, capacity: 4, zone: 'salle', shape: 'round', x: -6.4, z: 1.6},
+    {number: 3, capacity: 6, zone: 'salle', shape: 'rect', x: -2.6, z: -2.0},
+    {number: 4, capacity: 2, zone: 'salle', shape: 'square', x: -9.4, z: -2.0},
+    {number: 5, capacity: 2, zone: 'salle', shape: 'square', x: -9.4, z: 1.4},
+    // Table partagée, dans la longueur de la salle.
+    {number: 6, capacity: 8, zone: 'salle', shape: 'rect', x: 1.6, z: 0.0, rotation: Math.PI / 2},
+    {number: 29, capacity: 4, zone: 'salle', shape: 'round', x: -2.6, z: 1.9},
+    {number: 30, capacity: 2, zone: 'salle', shape: 'round', x: 5.2, z: -1.4},
+    {number: 31, capacity: 4, zone: 'salle', shape: 'round', x: 5.2, z: 1.9},
+    // Mange-debout face au comptoir du bar.
+    {number: 7, capacity: 2, zone: 'bar', shape: 'square', x: 6.6, z: -3.1},
+    {number: 8, capacity: 2, zone: 'bar', shape: 'square', x: 8.8, z: -3.1},
+    // Banquettes en vis-à-vis contre le mur de droite.
+    {number: 32, capacity: 4, zone: 'banquettes', shape: 'rect', x: 9.75, z: -0.9},
+    {number: 33, capacity: 4, zone: 'banquettes', shape: 'rect', x: 9.75, z: 1.2},
+    {number: 34, capacity: 4, zone: 'banquettes', shape: 'rect', x: 9.75, z: 3.3},
+    {number: 9, capacity: 4, zone: 'terrasse', shape: 'round', x: -7.5, z: 6.4},
+    {number: 10, capacity: 4, zone: 'terrasse', shape: 'round', x: -3.8, z: 6.4},
+    {number: 11, capacity: 6, zone: 'terrasse', shape: 'rect', x: 6.2, z: 6.4},
     // 1er étage : grande salle à gauche, salon privé à droite.
     {number: 12, capacity: 4, zone: 'salle-etage', shape: 'round', x: -8, z: -4},
     {number: 13, capacity: 4, zone: 'salle-etage', shape: 'round', x: -4, z: -4},
@@ -139,6 +152,7 @@ async function main() {
     4: {status: 'occupied', guests: 2, occupiedSince: minutesAgo(65)},
     6: {status: 'reserved', reservationName: 'M. Martin', reservationTime: at(20, 30), reservationGuests: 7},
     7: {status: 'occupied', guests: 2, occupiedSince: minutesAgo(12)},
+    32: {status: 'occupied', guests: 4, groupName: 'Amis du club', occupiedSince: minutesAgo(18)},
     9: {status: 'occupied', guests: 4, groupName: 'Collègues', occupiedSince: minutesAgo(10)},
     13: {status: 'occupied', guests: 4, occupiedSince: minutesAgo(25)},
     17: {status: 'occupied', guests: 6, groupName: 'Famille Kone', occupiedSince: minutesAgo(40)},
