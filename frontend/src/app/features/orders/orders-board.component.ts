@@ -24,7 +24,7 @@ import {type AlertMode, alertWith, readAlertMode, saveAlertMode, speak, vibrate}
 import {AppShellComponent} from '../../shared/app-shell/app-shell.component';
 import {describeHttpError} from '../../shared/http-error';
 import {ModeSelectorComponent} from '../../shared/mode-selector/mode-selector.component';
-import {ORDER_STATUS_META} from '../../shared/order-status';
+import {ORDER_STATUS_META, orderCode} from '../../shared/order-status';
 import {PerformancePanelComponent} from '../../shared/performance-panel/performance-panel.component';
 import {ManagerOrdersComponent} from './manager-orders.component';
 
@@ -275,6 +275,8 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     this.clearTimers();
     if (this.browser) window.speechSynthesis?.cancel();
   }
+
+  protected readonly code = orderCode;
 
   protected menuItemName(id: string): string {
     return this.menu().find((m) => m.id === id)?.name ?? id;

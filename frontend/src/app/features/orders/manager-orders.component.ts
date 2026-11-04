@@ -4,7 +4,7 @@ import {FormsModule} from '@angular/forms';
 import type {OrderStatus} from '@resto/shared';
 import type {MenuItemWithId} from '../../core/services/menu-api.service';
 import type {OrderWithId} from '../../core/services/orders-api.service';
-import {ORDER_STATUS_META} from '../../shared/order-status';
+import {ORDER_STATUS_META, orderCode} from '../../shared/order-status';
 import {OrderPhotoCarouselComponent} from '../../shared/order-photo-carousel/order-photo-carousel.component';
 import {type SortOption, SortMenuComponent} from '../../shared/sort-menu/sort-menu.component';
 
@@ -174,10 +174,7 @@ export class ManagerOrdersComponent {
     this.status.set('all');
   }
 
-  /** N° court lisible : 4 derniers caractères alphanumériques de l'identifiant. */
-  protected code(id: string): string {
-    return id.replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase();
-  }
+  protected readonly code = orderCode;
 
   protected name(id: string): string {
     return this.menuIndex().get(id)?.name ?? id;

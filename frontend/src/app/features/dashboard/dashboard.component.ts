@@ -184,7 +184,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     const cat = [...s.categories].sort((a, b) => b.revenue - a.revenue)[0];
     const star = s.top[0];
-    const sales = cat && star ? `${cat.name} : ${Math.round(cat.share * 100)} % du chiffre d'affaires. La star : ${star.name}, ${star.qty} fois commandé${star.qty > 1 ? 's' : ''}.` : '';
+    const sales = cat && star ? `${cat.name} : ${Math.round(cat.share * 100)} % du chiffre d'affaires. La star : ${star.name}, commandé ${star.qty} fois.` : '';
 
     const p = this.pipeline();
     const service = t.avgServiceMin === null ? '' : ` Temps moyen jusqu'au service : ${Math.round(t.avgServiceMin)} min.`;

@@ -21,7 +21,7 @@ import {OrdersApiService, type OrderWithId} from '../../core/services/orders-api
 import {RestaurantService} from '../../core/services/restaurant.service';
 import {UsersApiService} from '../../core/services/users-api.service';
 import {AppShellComponent} from '../../shared/app-shell/app-shell.component';
-import {ORDER_STATUS_META} from '../../shared/order-status';
+import {ORDER_STATUS_META, orderCode} from '../../shared/order-status';
 
 const GENERAL_CHANNEL = 'restaurant-general';
 /** Même limite que le schéma serveur (chatMessageCreateCommandSchema). */
@@ -47,7 +47,7 @@ type Row =
   | {kind: 'msg'; key: string; mine: boolean; first: boolean; author: string; content: string; at: Date};
 
 /** 4 derniers caractères de l'identifiant, en majuscules. */
-export const shortRef = (id: string) => id.slice(-4).toUpperCase();
+export const shortRef = orderCode;
 
 /**
  * Messagerie d'équipe façon WhatsApp : liste des conversations (général + une par

@@ -283,7 +283,7 @@
           [attr.aria-label]="'Table ' + order.tableNumber + (a === 'late' ? ', en retard' : '')">
           <div class="t-head">
             <span class="t-table">T{{ order.tableNumber }}</span>
-            <span class="t-who">#{{ order.id.slice(-4).toUpperCase() }}@if (waiterName(order.waiterId)) {<br />{{ waiterName(order.waiterId) }}}</span>
+            <span class="t-who">#{{ code(order.id) }}@if (waiterName(order.waiterId)) {<br />{{ waiterName(order.waiterId) }}}</span>
             @if (order.status === 'served' || order.status === 'ready') {
               <span class="t-time num">{{ order.updatedAt | date: 'HH:mm' }}</span>
             } @else {

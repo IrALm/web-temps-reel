@@ -346,9 +346,11 @@
   gap: 12px;
   min-width: 0;
 }
+/* Largeur fixe (4 vignettes) : le texte des commandes reste aligné d'une ligne à l'autre. */
 .thumbs {
   display: flex;
   flex: none;
+  width: 124px;
 }
 .thumbs img,
 .thumb-ph,

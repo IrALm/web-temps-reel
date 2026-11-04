@@ -1,113 +1,100 @@
-# RestoCommande
+<p align="center">
+  <img src="frontend/public/brand/kitchup-mark.svg" alt="" width="88" height="88" />
+</p>
 
-Tableau de commandes partagé en temps réel entre la salle, la cuisine et le responsable d'un restaurant, avec un chat d'équipe.
+<h1 align="center">KitchUp</h1>
 
-Le projet montre côte à côte les **5 mécanismes de communication temps réel** : Polling, Long polling, SSE, WebSocket natif et Socket.IO. On choisit le mécanisme en direct depuis l'interface, et un panneau de performance affiche les requêtes et les événements de chacun.
+<p align="center">
+  Prise de commande, écran cuisine, salle en 3D et tableau de bord, synchronisés en temps réel.
+</p>
 
-La page **Salle 3D** (http://localhost/salle) est un jumeau numérique de la salle : tables, clients et serveurs en 3D, état de chaque table et commandes en direct. On y installe des clients, on réserve et on libère des tables, et tout est synchronisé chez tous les utilisateurs.
+<p align="center">
+  <img alt="Angular" src="https://img.shields.io/badge/Angular_21-DD0031?logo=angular&logoColor=white" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" />
+  <img alt="Three.js" src="https://img.shields.io/badge/Three.js-000000?logo=threedotjs&logoColor=white" />
+  <img alt="NestJS" src="https://img.shields.io/badge/NestJS_12-E0234E?logo=nestjs&logoColor=white" />
+  <img alt="Socket.IO" src="https://img.shields.io/badge/Socket.IO-010101?logo=socketdotio&logoColor=white" />
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL_16-4169E1?logo=postgresql&logoColor=white" />
+  <img alt="Prisma" src="https://img.shields.io/badge/Prisma-2D3748?logo=prisma&logoColor=white" />
+  <img alt="Zod" src="https://img.shields.io/badge/Zod-3E67B1?logo=zod&logoColor=white" />
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white" />
+  <img alt="nginx" src="https://img.shields.io/badge/nginx-009639?logo=nginx&logoColor=white" />
+</p>
 
-## Lancer le projet
+<p align="center">
+  <a href="https://youtu.be/TXPQmdtpRM4"><img src="frontend/public/video/kitchup-demo-poster.jpg" alt="Vidéo de démonstration (2 min 26)" width="720" /></a><br />
+  <sub>▶ <a href="https://youtu.be/TXPQmdtpRM4">Voir la démo en vidéo</a> (2 min 26)</sub>
+</p>
 
-Prérequis : [Docker](https://www.docker.com/) avec Docker Compose. Le port `80` doit être libre.
+## Ce que fait l'application
+
+| Rôle | Écran | Ce qu'il fait |
+|---|---|---|
+| Serveur | Téléphone | Prend la commande à table (carte en photos, précisions), est prévenu quand le plat est prêt, le marque servi |
+| Cuisine | Écran mural | Voit les tickets par colonne d'état et par poste (chaud, froid, pâtisserie, bar), avec chronos et seuils de retard |
+| Responsable | Ordinateur | Suit toutes les commandes (tri, recherche), la salle en 3D et un tableau de bord des ventes |
+
+Toutes les vues se mettent à jour en direct. Le mode de transport temps réel se choisit dans l'interface parmi **5** : polling, long polling, SSE, WebSocket, Socket.IO.
+
+## Captures
+
+| | |
+|---|---|
+| ![Prise de commande sur téléphone](docs/screenshots/serveur.jpg) | ![Écran cuisine](docs/screenshots/cuisine.jpg) |
+| **Serveur** : carte en cartes, panier, envoi en cuisine | **Cuisine** : colonnes d'état, postes, chronos |
+| ![Tableau de commandes du responsable](docs/screenshots/commandes.jpg) | ![Salle en 3D](docs/screenshots/salle-3d.jpg) |
+| **Commandes** : recherche, filtres, tri | **Salle 3D** : tables, clients, serveurs, cuisine |
+| ![Tableau de bord](docs/screenshots/dashboard.jpg) | ![Ventes par catégorie](docs/screenshots/dashboard-ventes.jpg) |
+| **Tableau de bord** : chiffre d'affaires en direct, comparaison | **Ventes** : catégories, plats les plus commandés |
+
+Autres captures : [accueil](docs/screenshots/landing.jpg) · [heures de pointe](docs/screenshots/dashboard-pointe.jpg) · [chat d'équipe](docs/screenshots/chat.jpg)
+
+## Lancer
+
+Prérequis : Docker avec Docker Compose, port `80` libre.
 
 ```bash
 docker compose up -d --build
 ```
 
-Ouvrez ensuite **http://localhost**.
+Puis ouvrir **http://localhost**. Les migrations, le restaurant de démo et 60 jours d'historique de ventes sont créés au démarrage.
 
-Au premier démarrage, les migrations de la base et les données de démonstration s'appliquent toutes seules. Il n'y a rien d'autre à faire.
+Arrêter : `docker compose down` · repartir d'une base vide : `docker compose down -v`.
 
-Pour arrêter : `docker compose down`. Pour repartir d'une base vide : `docker compose down -v`.
+## Comptes de démo
 
-Aucune configuration n'est nécessaire. Pour fixer vos propres secrets (mot de passe Postgres, `JWT_SECRET` des sessions), copiez [.env.example](.env.example) en `.env`. Sans `JWT_SECRET`, un secret aléatoire est généré à chaque démarrage du backend, et les sessions sont renouvelées automatiquement, sans reconnexion.
+Mot de passe commun : `password123`
 
-### Images Docker
-
-Un seul [Dockerfile](Dockerfile) construit les images `backend` et `frontend`. Les dépendances sont installées une seule fois, puis les deux images se construisent en parallèle. Toutes les images sont basées sur **Alpine**, la variante la plus légère.
-
-| Image | Base | Taille affichée (`docker image ls`) | Contenu |
-|---|---|---|---|
-| `restocommande-backend` | `node:22-alpine` | ~676 Mo | API NestJS compilée et Prisma (migrations et accès à la base). Les outils de build, de test et du frontend sont retirés |
-| `restocommande-frontend` | `nginx:alpine` | ~98 Mo | Application Angular compilée (quelques Mo) servie par nginx |
-| `restocommande-proxy` | `nginx:alpine` | ~94 Mo | Reverse proxy et en-têtes de sécurité |
-
-Docker Desktop affiche la taille compressée **et** décompressée : l'espace réel occupé est environ deux fois plus petit (~340 Mo pour le backend, ~50 Mo pour chaque image nginx). Dans le backend, l'essentiel vient de Node.js (~160 Mo) et de Prisma (~180 Mo), tous deux indispensables à l'exécution.
-
-Le premier build télécharge les images de base et les paquets npm : sa durée dépend surtout de la connexion. Les builds suivants réutilisent le cache de Docker et ne prennent que quelques dizaines de secondes, tant que `package-lock.json` ne change pas.
-
-Pour afficher la taille des images : `docker image ls "restocommande-*"`.
-
-
-## Comptes de démonstration
-
-Ces comptes de test sont créés automatiquement au démarrage par [`backend/prisma/seed.js`](backend/prisma/seed.js).
-
-| Nom (identifiant) | Mot de passe | Rôle | Peut faire |
-|---|---|---|---|
-| `Bob Waiter` | `password123` | Serveur | Créer des commandes |
-| `Chloe Cook` | `password123` | Cuisine | Faire avancer le statut (à préparer → en préparation → servie) |
-| `Alice Manager` | `password123` | Responsable | Voir toutes les tables, faire avancer et annuler une commande |
-
-Le mécanisme temps réel actif au lancement est le **WebSocket natif**. Le sélecteur de mode permet d'en changer.
-
-Pour voir le temps réel, ouvrez deux navigateurs (ou une fenêtre privée) et connectez-vous avec deux rôles différents.
-
-## Stack
-
-| Partie | Technologies |
+| Identifiant | Rôle |
 |---|---|
-| Frontend | Angular 21, Three.js (salle 3D) |
-| Backend | NestJS 12, Socket.IO, ws |
-| Données | PostgreSQL 16, Prisma |
-| Contrat partagé | Schémas Zod (`shared/`) |
-| Déploiement | Docker Compose, reverse proxy nginx |
+| `Bob Waiter`, `Inès Waiter` | Serveur |
+| `Chloe Cook` | Cuisine |
+| `Alice Manager` | Responsable (commandes, salle 3D, tableau de bord, réglages) |
 
-## Tests
-
-```bash
-npm test --workspace=backend
-```
-
-Tests unitaires des règles métier : droits par rôle, transitions de statut, conflits, plats inconnus.
+Pour voir le temps réel : deux fenêtres (dont une privée), deux rôles différents.
 
 ## Structure
 
 ```
-backend/    API NestJS : REST, SSE, WebSocket, Socket.IO
-frontend/   Application Angular
-shared/     Schémas Zod communs au backend et au frontend
-proxy/      Reverse proxy nginx, seul point d'entrée (port 80)
-docs/       Dossier technique
+frontend/   Angular : écrans par rôle, salle 3D (Three.js), tableau de bord
+backend/    NestJS : REST, SSE, WebSocket, Socket.IO, Prisma
+shared/     Schémas Zod communs (contrat front / back)
+proxy/      nginx, seul point d'entrée (port 80)
+video/      Vidéo de démo (Remotion)
+docs/       Dossier de présentation, dossier technique, captures
 ```
 
-## Ports
+## Développement
 
-En local, Docker Compose charge aussi `docker-compose.override.yml`. Ce fichier ouvre des ports supplémentaires pour le développement, accessibles uniquement depuis votre machine :
-
-| URL | Service |
+| Commande | Effet |
 |---|---|
-| http://localhost | Application, via le proxy (**à utiliser**) |
-| http://localhost:4200 | Frontend seul |
-| http://localhost:3000/api | Backend seul |
-| `localhost:5433` | PostgreSQL (`restaurant` / `restaurant`) |
+| `npm test --workspace=backend` | Tests des règles métier (droits, transitions, conflits) |
+| `npm run build --workspace=frontend` | Build du frontend |
+| `docker compose up -d --build` | Ouvre aussi en local `:4200` (front), `:3000/api` (back), `:5433` (Postgres) |
 
-En production, seul `docker-compose.yml` est utilisé, et seul le port 80 est exposé :
-
-```bash
-docker compose -f docker-compose.yml up -d --build
-```
+Secrets optionnels : copier [.env.example](.env.example) en `.env`.
 
 ## Documentation
 
-Le **[dossier technique](docs/DOSSIER.md)** explique le reste en détail :
-
-- le besoin client et les exigences ;
-- les fonctionnalités par rôle ;
-- l'architecture et le modèle de données ;
-- le cycle de vie d'une commande ;
-- chaque mécanisme temps réel : fonctionnement, fichiers, diagramme de séquence, avantages et inconvénients ;
-- le chat, les salles Socket.IO et les autorisations ;
-- la salle en 3D : scène, actions sur les tables, règles métier, synchronisation et performances ;
-- le catalogue des événements, des commandes et des endpoints ;
-- la sécurité (token d'accès et refresh token à rotation en cookies `httpOnly`, révocation, autorisations, protection du login, validation, en-têtes HTTP, limites connues) et le déploiement Docker.
+- [Dossier de présentation](docs/DOSSIER.md) : fonctionnalités, architecture, évolutions.
+- [Dossier technique](docs/DOSSIER-TECHNIQUE.md) : mécanismes temps réel en détail, sécurité, endpoints, salle 3D.
