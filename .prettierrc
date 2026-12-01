@@ -1,6 +1,9 @@
 {
-  "printWidth": 100,
   "singleQuote": true,
+  "bracketSpacing": false,
+  "printWidth": 120,
+  "trailingComma": "all",
+  "endOfLine": "auto",
   "overrides": [
     {
       "files": "*.html",

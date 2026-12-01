@@ -5,12 +5,13 @@ import type {OrderStatus} from '@resto/shared';
  * alphanumériques de son identifiant (« hist-20261104-31 » → « 0431 »).
  * Le même partout : cuisine, salle, chat, tableau du responsable.
  */
-export const orderCode = (id: string): string => id.replace(/[^a-z0-9]/gi, '').slice(-4).toUpperCase();
+export const orderCode = (id: string): string =>
+  id
+    .replace(/[^a-z0-9]/gi, '')
+    .slice(-4)
+    .toUpperCase();
 
-export const ORDER_STATUS_META: Record<
-  OrderStatus,
-  {label: string; color: string; bg: string}
-> = {
+export const ORDER_STATUS_META: Record<OrderStatus, {label: string; color: string; bg: string}> = {
   pending: {label: 'À préparer', color: 'var(--pending)', bg: 'var(--pending-bg)'},
   in_preparation: {
     label: 'En préparation',

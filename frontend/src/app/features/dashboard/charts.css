@@ -87,7 +87,9 @@ svg:focus-visible {
   padding: 8px 10px;
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+  box-shadow:
+    var(--shadow),
+    0 0 0 1px var(--line);
   font-size: 13px;
   color: var(--muted);
   pointer-events: none;

@@ -67,12 +67,34 @@ export function createPerson(kit: Kit, outfit: Outfit, phase = 0): Person {
   const legL = leg(0.095);
   const legR = leg(-0.095);
 
-  body.add(mesh(kit.geometry('p-hips', () => new THREE.CylinderGeometry(0.17, 0.16, 0.18, 12)), bottom, 0, 0.86, 0));
-  const torso = mesh(kit.geometry('p-torso', () => new THREE.CapsuleGeometry(0.19, 0.34, 4, 12)), top, 0, 1.17, 0);
+  body.add(
+    mesh(
+      kit.geometry('p-hips', () => new THREE.CylinderGeometry(0.17, 0.16, 0.18, 12)),
+      bottom,
+      0,
+      0.86,
+      0,
+    ),
+  );
+  const torso = mesh(
+    kit.geometry('p-torso', () => new THREE.CapsuleGeometry(0.19, 0.34, 4, 12)),
+    top,
+    0,
+    1.17,
+    0,
+  );
   torso.scale.set(1, 1, 0.75);
   body.add(torso);
   if (outfit.apron !== undefined) {
-    body.add(mesh(kit.geometry('p-apron', () => new THREE.BoxGeometry(0.36, 0.62, 0.025)), kit.color(outfit.apron, 0.8), 0, 0.84, 0.15));
+    body.add(
+      mesh(
+        kit.geometry('p-apron', () => new THREE.BoxGeometry(0.36, 0.62, 0.025)),
+        kit.color(outfit.apron, 0.8),
+        0,
+        0.84,
+        0.15,
+      ),
+    );
   }
 
   const armGeo = kit.geometry('p-arm', () => new THREE.CapsuleGeometry(0.055, 0.4, 4, 8));
@@ -90,16 +112,44 @@ export function createPerson(kit: Kit, outfit: Outfit, phase = 0): Person {
   const left = arm(0.26);
   const right = arm(-0.26);
 
-  body.add(mesh(kit.geometry('p-head', () => new THREE.SphereGeometry(0.14, 18, 14)), skin, 0, 1.66, 0));
+  body.add(
+    mesh(
+      kit.geometry('p-head', () => new THREE.SphereGeometry(0.14, 18, 14)),
+      skin,
+      0,
+      1.66,
+      0,
+    ),
+  );
   if (outfit.hair !== undefined) {
-    const hair = mesh(kit.geometry('p-hair', () => new THREE.SphereGeometry(0.148, 16, 10)), kit.color(outfit.hair, 0.9), 0, 1.71, -0.015);
+    const hair = mesh(
+      kit.geometry('p-hair', () => new THREE.SphereGeometry(0.148, 16, 10)),
+      kit.color(outfit.hair, 0.9),
+      0,
+      1.71,
+      -0.015,
+    );
     hair.scale.set(1, 0.62, 1);
     body.add(hair);
   }
   if (outfit.toque) {
     const white = kit.color(0xf7f7f4, 0.8);
-    body.add(mesh(kit.geometry('p-toque', () => new THREE.CylinderGeometry(0.13, 0.12, 0.2, 14)), white, 0, 1.86, 0));
-    const puff = mesh(kit.geometry('p-puff', () => new THREE.SphereGeometry(0.16, 14, 10)), white, 0, 1.98, 0);
+    body.add(
+      mesh(
+        kit.geometry('p-toque', () => new THREE.CylinderGeometry(0.13, 0.12, 0.2, 14)),
+        white,
+        0,
+        1.86,
+        0,
+      ),
+    );
+    const puff = mesh(
+      kit.geometry('p-puff', () => new THREE.SphereGeometry(0.16, 14, 10)),
+      white,
+      0,
+      1.98,
+      0,
+    );
     puff.scale.set(1, 0.6, 1);
     body.add(puff);
   }
@@ -107,28 +157,79 @@ export function createPerson(kit: Kit, outfit: Outfit, phase = 0): Person {
   // Plateau tenu devant soi : deux assiettes sous cloche.
   const tray = new THREE.Group();
   const metal = kit.color(0xc9ccd1, 0.3, 0.7);
-  tray.add(mesh(kit.geometry('p-tray', () => new THREE.CylinderGeometry(0.27, 0.27, 0.02, 24)), metal, 0, 0, 0));
+  tray.add(
+    mesh(
+      kit.geometry('p-tray', () => new THREE.CylinderGeometry(0.27, 0.27, 0.02, 24)),
+      metal,
+      0,
+      0,
+      0,
+    ),
+  );
   for (const x of [-0.11, 0.11]) {
-    tray.add(mesh(kit.geometry('p-plate', () => new THREE.CylinderGeometry(0.1, 0.08, 0.02, 18)), kit.color(0xf4f2ee, 0.4), x, 0.02, 0));
-    tray.add(mesh(kit.geometry('p-dome', () => new THREE.SphereGeometry(0.085, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)), metal, x, 0.03, 0));
+    tray.add(
+      mesh(
+        kit.geometry('p-plate', () => new THREE.CylinderGeometry(0.1, 0.08, 0.02, 18)),
+        kit.color(0xf4f2ee, 0.4),
+        x,
+        0.02,
+        0,
+      ),
+    );
+    tray.add(
+      mesh(
+        kit.geometry('p-dome', () => new THREE.SphereGeometry(0.085, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2)),
+        metal,
+        x,
+        0.03,
+        0,
+      ),
+    );
   }
   tray.position.set(0, 1.2, 0.42);
   tray.visible = false;
   body.add(tray);
 
   const pad = new THREE.Group();
-  pad.add(mesh(kit.geometry('p-pad', () => new THREE.BoxGeometry(0.13, 0.012, 0.18)), kit.color(0xfaf8f2, 0.9), 0, 0, 0.05));
+  pad.add(
+    mesh(
+      kit.geometry('p-pad', () => new THREE.BoxGeometry(0.13, 0.012, 0.18)),
+      kit.color(0xfaf8f2, 0.9),
+      0,
+      0,
+      0.05,
+    ),
+  );
   pad.visible = false;
   left.hand.add(pad);
 
-  return {root, body, legL, legR, armL: left.pivot, armR: right.pivot, handL: left.hand, handR: right.hand, tray, pad, phase};
+  return {
+    root,
+    body,
+    legL,
+    legR,
+    armL: left.pivot,
+    armR: right.pivot,
+    handL: left.hand,
+    handR: right.hand,
+    tray,
+    pad,
+    phase,
+  };
 }
 
 /**
  * Applique la posture du moment. Rotation x négative d'un membre = vers
  * l'avant (le personnage regarde vers +z dans son repère).
  */
-export function animatePerson(p: Person, pose: Pose, walking: boolean, carrying: boolean, t: number, walkPhase: number): void {
+export function animatePerson(
+  p: Person,
+  pose: Pose,
+  walking: boolean,
+  carrying: boolean,
+  t: number,
+  walkPhase: number,
+): void {
   let legL = 0;
   let legR = 0;
   let armL = 0;

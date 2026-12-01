@@ -19,8 +19,14 @@ export class LandingComponent {
   protected readonly videoPlaying = signal(false);
 
   protected readonly steps = [
-    {title: 'Commande', text: 'Le serveur prend la commande sur son téléphone, précisions comprises (« sans oignon », « bien cuit »).'},
-    {title: 'En préparation', text: "Le ticket arrive sur l'écran de son poste en cuisine, annoncé à voix haute si l'équipe le souhaite."},
+    {
+      title: 'Commande',
+      text: 'Le serveur prend la commande sur son téléphone, précisions comprises (« sans oignon », « bien cuit »).',
+    },
+    {
+      title: 'En préparation',
+      text: "Le ticket arrive sur l'écran de son poste en cuisine, annoncé à voix haute si l'équipe le souhaite.",
+    },
     {title: 'Prête au passe', text: 'La cuisine appuie sur « Prête » : le téléphone du serveur bipe et vibre.'},
     {title: 'Servie', text: 'Le serveur confirme depuis la table. La salle et la cuisine le voient aussitôt.'},
   ];

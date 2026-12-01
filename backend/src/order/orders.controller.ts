@@ -80,10 +80,7 @@ export class OrdersController {
    * repli pour la toute première connexion (ou un client non-navigateur).
    */
   @Sse('stream')
-  stream(
-    @Headers('last-event-id') lastEventId?: string,
-    @Query('after') after?: string,
-  ) {
+  stream(@Headers('last-event-id') lastEventId?: string, @Query('after') after?: string) {
     const cursor = Number(lastEventId ?? after ?? 0);
     return this.orderSse.streamSince(Number.isFinite(cursor) ? cursor : 0);
   }
@@ -113,10 +110,6 @@ export class OrdersController {
     if (!this.orderAuth.canUpdateStatus(user.role, body.requestedStatus, body.expectedStatus)) {
       throw new ForbiddenException('Ce rôle ne peut pas appliquer cette transition');
     }
-    return this.orderService.updateStatus(
-      id,
-      body.expectedStatus,
-      body.requestedStatus,
-    );
+    return this.orderService.updateStatus(id, body.expectedStatus, body.requestedStatus);
   }
 }

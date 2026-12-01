@@ -16,7 +16,10 @@ export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const SIGNATURES: {ext: string; test: (b: Buffer) => boolean}[] = [
   {ext: 'png', test: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))},
   {ext: 'jpg', test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff},
-  {ext: 'webp', test: (b) => b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP'},
+  {
+    ext: 'webp',
+    test: (b) => b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP',
+  },
 ];
 
 export type UploadedImage = {buffer: Buffer; size: number};
@@ -46,7 +49,12 @@ export class RestaurantService {
       await tx.restaurantSettings.upsert({
         where: {id: 1},
         update: {name: input.name, logoUrl: input.logoUrl, salleAnnounceDelaySec: input.salleAnnounceDelaySec},
-        create: {id: 1, name: input.name, logoUrl: input.logoUrl ?? null, salleAnnounceDelaySec: input.salleAnnounceDelaySec},
+        create: {
+          id: 1,
+          name: input.name,
+          logoUrl: input.logoUrl ?? null,
+          salleAnnounceDelaySec: input.salleAnnounceDelaySec,
+        },
       });
       for (const s of input.stations ?? []) {
         // Seuls les postes existants sont modifiables ici (le plan des postes vient de la configuration).

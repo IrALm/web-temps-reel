@@ -1,8 +1,8 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import type {NestExpressApplication} from '@nestjs/platform-express';
 import request from 'supertest';
-import { ACCESS_COOKIE, REFRESH_COOKIE } from '../src/auth/session.service.js';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { PASSWORD, cookieValue, createTestApp, sessionFor, setCookie } from './helpers/app.js';
+import {ACCESS_COOKIE, REFRESH_COOKIE} from '../src/auth/session.service.js';
+import {PrismaService} from '../src/prisma/prisma.service.js';
+import {PASSWORD, cookieValue, createTestApp, sessionFor, setCookie} from './helpers/app.js';
 
 /**
  * Sessions à deux cookies httpOnly : token d'accès (JWT, 15 min) et refresh
@@ -28,9 +28,9 @@ describe('Authentification et sessions', () => {
 
   describe('POST /api/auth/login', () => {
     it('ouvre une session et pose deux cookies httpOnly, SameSite=Strict', async () => {
-      const res = await http().post('/api/auth/login').send({ name: 'Bob Waiter', password: PASSWORD }).expect(200);
+      const res = await http().post('/api/auth/login').send({name: 'Bob Waiter', password: PASSWORD}).expect(200);
 
-      expect(res.body).toEqual({ id: 'seed-waiter', name: 'Bob Waiter', role: 'waiter' });
+      expect(res.body).toEqual({id: 'seed-waiter', name: 'Bob Waiter', role: 'waiter'});
       const access = setCookie(res, ACCESS_COOKIE)!;
       const refresh = setCookie(res, REFRESH_COOKIE)!;
       expect(access).toMatch(/HttpOnly/);
@@ -48,7 +48,7 @@ describe('Authentification et sessions', () => {
       const res = await http()
         .post('/api/auth/login')
         .set('X-Forwarded-Proto', 'https')
-        .send({ name: 'Alice Manager', password: PASSWORD })
+        .send({name: 'Alice Manager', password: PASSWORD})
         .expect(200);
 
       expect(setCookie(res, ACCESS_COOKIE)).toMatch(/Secure/);
@@ -56,8 +56,8 @@ describe('Authentification et sessions', () => {
     });
 
     it('répond pareil à un mauvais mot de passe et à un compte inconnu (pas d’énumération)', async () => {
-      const wrong = await http().post('/api/auth/login').send({ name: 'Bob Waiter', password: 'mauvais' }).expect(401);
-      const unknown = await http().post('/api/auth/login').send({ name: 'Personne', password: PASSWORD }).expect(401);
+      const wrong = await http().post('/api/auth/login').send({name: 'Bob Waiter', password: 'mauvais'}).expect(401);
+      const unknown = await http().post('/api/auth/login').send({name: 'Personne', password: PASSWORD}).expect(401);
 
       expect(wrong.body.message).toBe('Identifiants invalides');
       expect(unknown.body.message).toBe(wrong.body.message);
@@ -65,10 +65,10 @@ describe('Authentification et sessions', () => {
     });
 
     it('valide le corps de la requête (400) sans compter comme tentative de connexion réussie', async () => {
-      const res = await http().post('/api/auth/login').send({ name: '' }).expect(400);
+      const res = await http().post('/api/auth/login').send({name: ''}).expect(400);
 
       expect(res.body.message).toBe('Données invalides');
-      expect(res.body.errors.map((e: { path: string[] }) => e.path[0])).toEqual(
+      expect(res.body.errors.map((e: {path: string[]}) => e.path[0])).toEqual(
         expect.arrayContaining(['name', 'password']),
       );
     });
@@ -76,15 +76,15 @@ describe('Authentification et sessions', () => {
 
   describe('GET /api/auth/me', () => {
     it('reconnaît la session et ne renvoie jamais le mot de passe', async () => {
-      const { cookie } = await sessionFor(app, 'cook');
+      const {cookie} = await sessionFor(app, 'cook');
 
       const res = await http().get('/api/auth/me').set('Cookie', cookie).expect(200);
 
-      expect(res.body).toEqual({ id: 'seed-cook', name: 'Chloe Cook', role: 'cook' });
+      expect(res.body).toEqual({id: 'seed-cook', name: 'Chloe Cook', role: 'cook'});
     });
 
     it('refuse un token d’accès falsifié', async () => {
-      const { accessToken } = await sessionFor(app, 'cook');
+      const {accessToken} = await sessionFor(app, 'cook');
       const [header, payload] = accessToken.split('.');
       const forged = `${header}.${payload}.signature-inventee`;
 
@@ -93,13 +93,13 @@ describe('Authentification et sessions', () => {
 
     it('relit le rôle en base à chaque requête (un changement de rôle s’applique tout de suite)', async () => {
       const prisma = app.get(PrismaService);
-      const { cookie } = await sessionFor(app, 'cook');
+      const {cookie} = await sessionFor(app, 'cook');
       try {
-        await prisma.user.update({ where: { id: 'seed-cook' }, data: { role: 'waiter' } });
+        await prisma.user.update({where: {id: 'seed-cook'}, data: {role: 'waiter'}});
         const res = await http().get('/api/auth/me').set('Cookie', cookie).expect(200);
         expect(res.body.role).toBe('waiter');
       } finally {
-        await prisma.user.update({ where: { id: 'seed-cook' }, data: { role: 'cook' } });
+        await prisma.user.update({where: {id: 'seed-cook'}, data: {role: 'cook'}});
       }
     });
   });
@@ -115,7 +115,7 @@ describe('Authentification et sessions', () => {
 
       const newRefresh = cookieValue(res, REFRESH_COOKIE)!;
       const newAccess = cookieValue(res, ACCESS_COOKIE)!;
-      expect(res.body).toMatchObject({ id: 'seed-waiter', role: 'waiter' });
+      expect(res.body).toMatchObject({id: 'seed-waiter', role: 'waiter'});
       expect(newRefresh).toBeTruthy();
       expect(newRefresh).not.toBe(session.refreshToken);
       await http().get('/api/auth/me').set('Cookie', `${ACCESS_COOKIE}=${newAccess}`).expect(200);
@@ -138,7 +138,7 @@ describe('Authentification et sessions', () => {
       const rotated = await http().post('/api/auth/refresh').set('Cookie', old).expect(200);
       const newRefresh = cookieValue(rotated, REFRESH_COOKIE)!;
 
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({toFake: ['Date']});
       vi.setSystemTime(Date.now() + 11_000);
       const replay = await http().post('/api/auth/refresh').set('Cookie', old).expect(401);
       vi.useRealTimers();

@@ -163,7 +163,9 @@
 .nav.on {
   background: var(--surface);
   font-weight: 700;
-  box-shadow: var(--shadow-sm), 0 0 0 1px color-mix(in oklch, var(--c) 22%, transparent);
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 1px color-mix(in oklch, var(--c) 22%, transparent);
 }
 /* Repère discret de la rubrique active, côté gauche. */
 .nav.on::before {
@@ -186,7 +188,9 @@
   color: var(--c);
   background: color-mix(in oklch, var(--c) 14%, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--c) 22%, transparent);
-  transition: transform 0.15s ease, background 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease;
 }
 .nav.on .tile,
 .tabbar a.on .tile {

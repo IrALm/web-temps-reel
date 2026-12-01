@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import {defineConfig} from 'vitest/config';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 /** Tests unitaires : rapides, sans base de données (Prisma remplacé par des doublures). */

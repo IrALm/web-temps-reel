@@ -37,16 +37,10 @@ export class OrdersApiService {
   }
 
   create(input: Omit<CreateOrder, 'waiterId'>): Promise<OrderWithId> {
-    return firstValueFrom(
-      this.http.post<OrderWithId>(`${API_BASE_URL}/orders`, input),
-    );
+    return firstValueFrom(this.http.post<OrderWithId>(`${API_BASE_URL}/orders`, input));
   }
 
-  updateStatus(
-    orderId: string,
-    expectedStatus: OrderStatus,
-    requestedStatus: OrderStatus,
-  ): Promise<OrderWithId> {
+  updateStatus(orderId: string, expectedStatus: OrderStatus, requestedStatus: OrderStatus): Promise<OrderWithId> {
     return firstValueFrom(
       this.http.patch<OrderWithId>(`${API_BASE_URL}/orders/${orderId}/status`, {
         expectedStatus,

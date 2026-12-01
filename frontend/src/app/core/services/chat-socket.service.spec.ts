@@ -25,7 +25,11 @@ const message = (channelId: string, authorId: string, content = 'Table 7 prête'
 
 describe('ChatSocketService', () => {
   let user: ReturnType<typeof signal<SessionUser | null>>;
-  let chatApi: {summary: ReturnType<typeof vi.fn>; history: ReturnType<typeof vi.fn>; markRead: ReturnType<typeof vi.fn>};
+  let chatApi: {
+    summary: ReturnType<typeof vi.fn>;
+    history: ReturnType<typeof vi.fn>;
+    markRead: ReturnType<typeof vi.fn>;
+  };
   let auth: {user: typeof user; recoverSession: ReturnType<typeof vi.fn>};
 
   function create() {
@@ -191,7 +195,7 @@ describe('ChatSocketService', () => {
       return ctx;
     }
 
-    it("renvoie null quand le serveur accuse réception", async () => {
+    it('renvoie null quand le serveur accuse réception', async () => {
       const {service, socket} = await inChannel();
 
       const result = service.send('Table 7 prête');

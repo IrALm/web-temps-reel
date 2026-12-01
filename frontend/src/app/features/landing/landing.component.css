@@ -270,7 +270,9 @@ h1 {
   border-radius: var(--r-lg, 16px);
   overflow: hidden;
   background: #0b0f15;
-  box-shadow: var(--shadow), 0 0 0 1px var(--line);
+  box-shadow:
+    var(--shadow),
+    0 0 0 1px var(--line);
 }
 .video-frame iframe,
 .video-poster {

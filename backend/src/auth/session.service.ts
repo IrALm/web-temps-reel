@@ -174,9 +174,7 @@ export class SessionService {
   cookies(tokens: IssuedTokens, secure: boolean): string[] {
     const cookies = [buildCookie(ACCESS_COOKIE, tokens.accessToken, '/', ACCESS_TTL_SECONDS, secure)];
     if (tokens.refreshToken) {
-      cookies.push(
-        buildCookie(REFRESH_COOKIE, tokens.refreshToken, REFRESH_COOKIE_PATH, REFRESH_TTL_SECONDS, secure),
-      );
+      cookies.push(buildCookie(REFRESH_COOKIE, tokens.refreshToken, REFRESH_COOKIE_PATH, REFRESH_TTL_SECONDS, secure));
     }
     return cookies;
   }

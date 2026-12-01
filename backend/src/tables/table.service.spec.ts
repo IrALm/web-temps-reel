@@ -45,9 +45,7 @@ describe('TableService', () => {
   it('refuse plus de personnes que la capacité (422)', async () => {
     const {service, prisma} = setup({number: 4, capacity: 2, status: 'free'});
 
-    await expect(service.seat(4, {guests: 3, expectedStatus: 'free'})).rejects.toThrow(
-      UnprocessableEntityException,
-    );
+    await expect(service.seat(4, {guests: 3, expectedStatus: 'free'})).rejects.toThrow(UnprocessableEntityException);
     expect(prisma.restaurantTable.updateMany).not.toHaveBeenCalled();
   });
 

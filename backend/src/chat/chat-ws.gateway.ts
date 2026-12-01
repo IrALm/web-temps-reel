@@ -61,11 +61,7 @@ export class ChatWsGateway implements OnModuleInit {
     });
   }
 
-  private async handleMessage(
-    socket: WebSocket,
-    user: AuthenticatedUser,
-    raw: Buffer,
-  ) {
+  private async handleMessage(socket: WebSocket, user: AuthenticatedUser, raw: Buffer) {
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw.toString());

@@ -18,9 +18,7 @@ export class ThemeService {
 
   readonly mode = signal<ThemeMode>('system');
   /** Thème effectivement affiché. */
-  readonly isDark = computed(() =>
-    this.mode() === 'system' ? this.systemDark() : this.mode() === 'dark',
-  );
+  readonly isDark = computed(() => (this.mode() === 'system' ? this.systemDark() : this.mode() === 'dark'));
 
   constructor() {
     if (!this.browser) return;

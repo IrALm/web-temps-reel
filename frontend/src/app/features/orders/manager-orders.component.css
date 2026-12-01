@@ -84,7 +84,9 @@
   background: var(--surface);
   color: var(--muted);
   box-shadow: var(--shadow-sm);
-  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
 }
 .search:focus-within {
   border-color: var(--accent);
@@ -276,7 +278,9 @@
   background: var(--surface);
   box-shadow: var(--shadow-sm);
   overflow: hidden;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
   animation: row-in 0.25s ease-out;
 }
 /* Bande de couleur du statut, à gauche. */

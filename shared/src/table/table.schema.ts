@@ -27,13 +27,7 @@ export const restaurantTableSchema = z.object({
   updatedAt: z.coerce.date(),
 });
 
-export const tableActionSchema = z.enum([
-  'seated',
-  'guests_changed',
-  'released',
-  'reserved',
-  'reservation_cancelled',
-]);
+export const tableActionSchema = z.enum(['seated', 'guests_changed', 'released', 'reserved', 'reservation_cancelled']);
 
 /** Événement `table:updated` : l'état complet de la table après l'action. */
 export const tableUpdatedEventSchema = restaurantTableSchema.extend({

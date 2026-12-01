@@ -57,7 +57,12 @@ describe('OrdersBoardComponent', () => {
   let el: HTMLElement;
   let board: Board;
   let orders: ReturnType<typeof signal<OrderWithId[]>>;
-  let realtime: {orders: typeof orders; mode: ReturnType<typeof signal>; setMode: ReturnType<typeof vi.fn>; teardown: ReturnType<typeof vi.fn>};
+  let realtime: {
+    orders: typeof orders;
+    mode: ReturnType<typeof signal>;
+    setMode: ReturnType<typeof vi.fn>;
+    teardown: ReturnType<typeof vi.fn>;
+  };
   let ordersApi: {create: ReturnType<typeof vi.fn>; updateStatus: ReturnType<typeof vi.fn>};
 
   async function render(role: UserRole, initial: OrderWithId[] = [], queryParams: Record<string, string> = {}) {
@@ -236,7 +241,12 @@ describe('OrdersBoardComponent', () => {
         order('f', 'cancelled'),
       ]);
 
-      expect([count('pending'), count('in_preparation'), count('ready'), count('served')]).toEqual(['2', '1', '1', '1']);
+      expect([count('pending'), count('in_preparation'), count('ready'), count('served')]).toEqual([
+        '2',
+        '1',
+        '1',
+        '1',
+      ]);
     });
 
     it('lance la préparation depuis la colonne « À préparer »', async () => {
@@ -287,7 +297,9 @@ describe('OrdersBoardComponent', () => {
       await render('cook');
 
       expect(
-        board.orderConstraints(order('x', 'pending', {items: [{menuItemId: 'steak', quantity: 1, constraints: ['saignant']}]})),
+        board.orderConstraints(
+          order('x', 'pending', {items: [{menuItemId: 'steak', quantity: 1, constraints: ['saignant']}]}),
+        ),
       ).toEqual(['saignant']);
       expect(
         board.orderConstraints(

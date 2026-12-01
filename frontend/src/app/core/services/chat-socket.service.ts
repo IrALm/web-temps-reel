@@ -36,9 +36,7 @@ export class ChatSocketService {
   /** Dernier message et non-lus par canal, tenus à jour en direct. */
   readonly summaries = signal<Record<string, ChannelSummary>>({});
   /** Total des messages non lus, tous canaux confondus (onglet Chat, titre de la page). */
-  readonly totalUnread = computed(() =>
-    Object.values(this.summaries()).reduce((n, s) => n + s.unread, 0),
-  );
+  readonly totalUnread = computed(() => Object.values(this.summaries()).reduce((n, s) => n + s.unread, 0));
 
   private readonly router = inject(Router);
   private readonly document = inject(DOCUMENT);
@@ -223,26 +221,24 @@ export class ChatSocketService {
       return Promise.resolve('Chat déconnecté, réessayez dans un instant.');
     }
     return new Promise((resolve) => {
-      socket
-        .timeout(5000)
-        .emit(
-          'chat:message:create',
-          {
-            type: 'chat:message:create',
-            clientMessageId: `local-${this.nextLocalId++}`,
-            channelId: this.currentChannel,
-            content,
-          },
-          (err: Error | null, ack?: {accepted: boolean; errorCode?: string}) => {
-            if (err) {
-              resolve("Le serveur n'a pas répondu, message non envoyé.");
-            } else if (ack?.accepted) {
-              resolve(null);
-            } else {
-              resolve(CHAT_ERRORS[ack?.errorCode ?? ''] ?? 'Message refusé par le serveur.');
-            }
-          },
-        );
+      socket.timeout(5000).emit(
+        'chat:message:create',
+        {
+          type: 'chat:message:create',
+          clientMessageId: `local-${this.nextLocalId++}`,
+          channelId: this.currentChannel,
+          content,
+        },
+        (err: Error | null, ack?: {accepted: boolean; errorCode?: string}) => {
+          if (err) {
+            resolve("Le serveur n'a pas répondu, message non envoyé.");
+          } else if (ack?.accepted) {
+            resolve(null);
+          } else {
+            resolve(CHAT_ERRORS[ack?.errorCode ?? ''] ?? 'Message refusé par le serveur.');
+          }
+        },
+      );
     });
   }
 

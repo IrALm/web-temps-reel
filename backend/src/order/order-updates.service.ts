@@ -24,10 +24,7 @@ export class OrderUpdatesService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async waitForUpdates(
-    after: number,
-    timeoutMs = DEFAULT_TIMEOUT_MS,
-  ): Promise<EventEnvelope[]> {
+  async waitForUpdates(after: number, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<EventEnvelope[]> {
     const missed = await this.prisma.event.findMany({
       where: {
         id: {gt: after},
@@ -64,11 +61,7 @@ export class OrderUpdatesService {
     });
   }
 
-  private toEnvelope(event: {
-    id: number;
-    payload: unknown;
-    createdAt: Date;
-  }): EventEnvelope {
+  private toEnvelope(event: {id: number; payload: unknown; createdAt: Date}): EventEnvelope {
     return {
       ...(event.payload as Record<string, unknown>),
       eventId: event.id,

@@ -1,0 +1,19 @@
+# Seul le code des workspaces est formaté (voir les scripts format / format:check
+# du package.json racine) ; ces exclusions protègent ce qui est généré ou à part.
+
+# Projet vidéo (Remotion), hors du périmètre
+video/
+
+# Générés
+**/dist/
+**/coverage/
+**/.angular/
+**/out-tsc/
+e2e/playwright-report/
+e2e/test-results/
+e2e/.auth/
+
+# Lockfiles, migrations SQL et documentation
+**/package-lock.json
+backend/prisma/migrations/
+**/*.md

@@ -48,9 +48,7 @@ export class AppShellComponent {
   }
 
   protected readonly roleLabel = computed(() => ROLE_LABELS[this.auth.user()?.role ?? ''] ?? '');
-  protected readonly ordersLabel = computed(() =>
-    this.auth.user()?.role === 'cook' ? 'Cuisine' : 'Commandes',
-  );
+  protected readonly ordersLabel = computed(() => (this.auth.user()?.role === 'cook' ? 'Cuisine' : 'Commandes'));
   protected readonly initials = computed(() =>
     (this.auth.user()?.name ?? '')
       .split(/\s+/)

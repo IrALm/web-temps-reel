@@ -20,10 +20,7 @@ const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
 export class AuthService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async validateCredentials(
-    name: string,
-    password: string,
-  ): Promise<AuthenticatedUser> {
+  async validateCredentials(name: string, password: string): Promise<AuthenticatedUser> {
     const user = await this.prisma.user.findFirst({where: {name}});
     const isValid = await bcrypt.compare(password, user?.password ?? DUMMY_HASH);
 

@@ -21,7 +21,7 @@ describe('OrderAuthorizationService', () => {
     expect(auth.canUpdateStatus('cook', 'served', 'ready')).toBe(false);
   });
 
-  it("laisse le serveur annuler son « servie », pas la cuisine", () => {
+  it('laisse le serveur annuler son « servie », pas la cuisine', () => {
     expect(auth.canUpdateStatus('waiter', 'ready', 'served')).toBe(true);
     expect(auth.canUpdateStatus('cook', 'ready', 'served')).toBe(false);
   });

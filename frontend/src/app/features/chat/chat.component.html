@@ -13,7 +13,9 @@
 
       @if (done().length) {
         <button type="button" class="sec sec-btn" [attr.aria-expanded]="showDone()" (click)="showDone.set(!showDone())">
-          <svg class="i chev" [class.open]="showDone()" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          <svg class="i chev" [class.open]="showDone()" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 6 6 6-6 6" />
+          </svg>
           Terminées ({{ done().length }})
           @if (doneUnread()) {
             <span class="nav-badge" [attr.aria-label]="unreadLabel(doneUnread())">{{ doneUnread() }}</span>
@@ -28,8 +30,14 @@
     </nav>
 
     <ng-template #row let-c>
-      <button type="button" class="conv" [class.on]="activeChannel() === c.id" [class.done]="c.done"
-        [attr.aria-current]="activeChannel() === c.id ? 'true' : null" (click)="select(c.id)">
+      <button
+        type="button"
+        class="conv"
+        [class.on]="activeChannel() === c.id"
+        [class.done]="c.done"
+        [attr.aria-current]="activeChannel() === c.id ? 'true' : null"
+        (click)="select(c.id)"
+      >
         <ng-container *ngTemplateOutlet="avatar; context: {$implicit: c}" />
         <span class="c-main">
           <span class="c-top">
@@ -37,12 +45,19 @@
             <span class="c-time" [class.hot]="c.summary?.unread">{{ when(c) }}</span>
           </span>
           @if (c.ref) {
-            <span class="c-ref">{{ c.ref }}@if (c.mine) { · <span class="me">moi</span>}</span>
+            <span class="c-ref"
+              >{{ c.ref }}
+              @if (c.mine) {
+                · <span class="me">moi</span>
+              }
+            </span>
           }
           <span class="c-bottom">
             <span class="c-prev" [class.strong]="c.summary?.unread">{{ preview(c) }}</span>
             @if (c.summary?.unread) {
-              <span class="nav-badge" [attr.aria-label]="unreadLabel(c.summary.unread)">{{ c.summary.unread > 99 ? '99+' : c.summary.unread }}</span>
+              <span class="nav-badge" [attr.aria-label]="unreadLabel(c.summary.unread)">{{
+                c.summary.unread > 99 ? '99+' : c.summary.unread
+              }}</span>
             }
           </span>
         </span>
@@ -64,7 +79,7 @@
       @if (active(); as c) {
         <header class="t-head">
           <button type="button" class="icon-btn back" (click)="back()" aria-label="Retour aux conversations">
-            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           </button>
           <ng-container *ngTemplateOutlet="avatar; context: {$implicit: c}" />
           <div class="t-txt">
@@ -82,7 +97,9 @@
         <div class="messages" #scroller role="log" aria-live="polite" aria-label="Messages">
           @for (r of rows(); track r.key) {
             @if (r.kind === 'day') {
-              <p class="day"><span>{{ r.label }}</span></p>
+              <p class="day">
+                <span>{{ r.label }}</span>
+              </p>
             } @else {
               <div class="msg" [class.mine]="r.mine" [class.first]="r.first">
                 <div class="bubble">
@@ -103,13 +120,29 @@
           <div class="send-error" role="alert">{{ sendError() }}</div>
         }
         <div class="composer">
-          <input type="text" placeholder="Écrire un message…" aria-label="Message" [maxlength]="maxLength"
-            [(ngModel)]="draft" (ngModelChange)="sendError.set(null)" (keyup.enter)="send()" />
+          <input
+            type="text"
+            placeholder="Écrire un message…"
+            aria-label="Message"
+            [maxlength]="maxLength"
+            [(ngModel)]="draft"
+            (ngModelChange)="sendError.set(null)"
+            (keyup.enter)="send()"
+          />
           @if (draft.length > maxLength - 100) {
             <span class="counter">{{ draft.length }}/{{ maxLength }}</span>
           }
-          <button type="button" class="send" (click)="send()" [disabled]="sending() || !draft.trim()" aria-label="Envoyer">
-            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+          <button
+            type="button"
+            class="send"
+            (click)="send()"
+            [disabled]="sending() || !draft.trim()"
+            aria-label="Envoyer"
+          >
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M22 2 11 13" />
+              <path d="M22 2 15 22l-4-9-9-4z" />
+            </svg>
           </button>
         </div>
       } @else {

@@ -1,5 +1,5 @@
-import { Routes } from '@angular/router';
-import { authGuard } from './core/guards/auth.guard';
+import {Routes} from '@angular/router';
+import {authGuard} from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -17,8 +17,7 @@ export const routes: Routes = [
     path: 'orders',
     title: 'Commandes · KitchUp',
     canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/orders/orders-board.component').then((m) => m.OrdersBoardComponent),
+    loadComponent: () => import('./features/orders/orders-board.component').then((m) => m.OrdersBoardComponent),
   },
   {
     path: 'tableau-de-bord',
@@ -44,5 +43,5 @@ export const routes: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('./features/settings/settings.component').then((m) => m.SettingsComponent),
   },
-  { path: '**', redirectTo: 'orders' },
+  {path: '**', redirectTo: 'orders'},
 ];

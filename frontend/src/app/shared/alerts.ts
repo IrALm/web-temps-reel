@@ -11,7 +11,8 @@ let audio: AudioContext | null = null;
 /** Deux notes courtes, reconnaissables dans le bruit d'un service. */
 export function beep(): void {
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+    const Ctx =
+      window.AudioContext ?? (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
     if (!Ctx) return;
     audio ??= new Ctx();
     const c = audio;

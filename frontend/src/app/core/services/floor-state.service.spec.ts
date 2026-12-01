@@ -157,7 +157,10 @@ describe('FloorStateService', () => {
       const {service, socket} = await live();
       service.applyTable(table(5, {status: 'occupied', updatedAt: new Date('2026-11-04T12:10:00Z')}));
 
-      socket.serverEmit('table:updated', tableUpdated(table(5, {status: 'free', updatedAt: new Date('2026-11-04T12:05:00Z')}), 'released'));
+      socket.serverEmit(
+        'table:updated',
+        tableUpdated(table(5, {status: 'free', updatedAt: new Date('2026-11-04T12:05:00Z')}), 'released'),
+      );
 
       expect(service.tables().find((t) => t.number === 5)!.status).toBe('occupied');
     });

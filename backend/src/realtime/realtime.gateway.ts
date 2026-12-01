@@ -50,9 +50,7 @@ function channelRoom(channelId: string): string {
  * connecte.
  */
 @WebSocketGateway()
-export class RealtimeGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
-{
+export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()
   server!: Server;
 
@@ -117,10 +115,7 @@ export class RealtimeGateway
   // --- Commandes reçues des clients -------------------------------------
 
   @SubscribeMessage('order:create')
-  async onOrderCreate(
-    @ConnectedSocket() socket: Socket,
-    @MessageBody() body: unknown,
-  ): Promise<Ack> {
+  async onOrderCreate(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<Ack> {
     const user = this.requireUser(socket);
     if (!user || !this.orderAuth.canCreate(user.role)) {
       return {accepted: false, errorCode: 'forbidden'};
@@ -147,10 +142,7 @@ export class RealtimeGateway
   }
 
   @SubscribeMessage('order:status:update')
-  async onOrderStatusUpdate(
-    @ConnectedSocket() socket: Socket,
-    @MessageBody() body: unknown,
-  ): Promise<Ack> {
+  async onOrderStatusUpdate(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<Ack> {
     const user = this.requireUser(socket);
     const parsed = orderStatusUpdateCommandSchema.safeParse(body);
 
@@ -183,10 +175,7 @@ export class RealtimeGateway
   }
 
   @SubscribeMessage('chat:message:create')
-  async onChatMessageCreate(
-    @ConnectedSocket() socket: Socket,
-    @MessageBody() body: unknown,
-  ): Promise<Ack> {
+  async onChatMessageCreate(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<Ack> {
     const user = this.requireUser(socket);
     if (!user) {
       return {accepted: false, errorCode: 'forbidden'};
@@ -214,10 +203,7 @@ export class RealtimeGateway
   }
 
   @SubscribeMessage('chat:channel:join')
-  async onChannelJoin(
-    @ConnectedSocket() socket: Socket,
-    @MessageBody() body: unknown,
-  ): Promise<Ack> {
+  async onChannelJoin(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<Ack> {
     const user = this.requireUser(socket);
     const channelId = (body as {channelId?: unknown})?.channelId;
 

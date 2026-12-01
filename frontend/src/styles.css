@@ -278,7 +278,10 @@ svg.i {
   gap: 8px;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 .btn:hover:not(:disabled) {
   background: var(--surface-2);
@@ -335,7 +338,9 @@ svg.i {
   display: inline-grid;
   place-items: center;
   flex: none;
-  transition: background-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 .icon-btn:hover {
   background: var(--surface-2);

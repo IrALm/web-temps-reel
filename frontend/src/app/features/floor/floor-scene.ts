@@ -224,7 +224,12 @@ export class FloorScene {
   private readonly passGroup = new THREE.Group();
   private readonly ticketGroup = new THREE.Group();
   private readonly passLight = new THREE.PointLight(0xffa04a, 0, 5, 2);
-  private readonly lampMaterial = new THREE.MeshStandardMaterial({color: 0x2b2522, emissive: 0xff9a4a, emissiveIntensity: 0.15, roughness: 0.5});
+  private readonly lampMaterial = new THREE.MeshStandardMaterial({
+    color: 0x2b2522,
+    emissive: 0xff9a4a,
+    emissiveIntensity: 0.15,
+    roughness: 0.5,
+  });
 
   /** Le premier état reçu s'affiche tel quel ; seuls les changements suivants sont animés. */
   private tablesPrimed = false;
@@ -264,7 +269,10 @@ export class FloorScene {
     this.kit = {
       geometry: (key, create) => this.geometry(key, create),
       color: (hex, roughness = 0.75, metalness = 0) =>
-        this.material(`c-${hex}-${roughness}-${metalness}`, () => new THREE.MeshStandardMaterial({color: hex, roughness, metalness})),
+        this.material(
+          `c-${hex}-${roughness}-${metalness}`,
+          () => new THREE.MeshStandardMaterial({color: hex, roughness, metalness}),
+        ),
     };
 
     this.camera = new THREE.PerspectiveCamera(40, width / Math.max(1, height), 0.1, 220);
@@ -450,7 +458,11 @@ export class FloorScene {
   setLevel(level: string, style: LevelStyle): void {
     this.level = level;
     this.levelStyle = style;
-    if (!this.decor.has(style)) this.decor.set(style, this.collect(() => this.buildUpperRoom(style)));
+    if (!this.decor.has(style))
+      this.decor.set(
+        style,
+        this.collect(() => this.buildUpperRoom(style)),
+      );
     for (const [key, group] of this.decor) group.visible = key === style;
     this.staff.visible = style === 'ground';
     for (const entry of this.tables.values()) entry.group.visible = entry.data.level === level;
@@ -650,9 +662,23 @@ export class FloorScene {
   // ------------------------------------------------------------ Serveurs
 
   private buildWaiters(): void {
-    const homes = [new THREE.Vector3(-4.3, 0, -3.75), new THREE.Vector3(3.95, 0, -3.75), new THREE.Vector3(-0.2, 0, -3.6)];
+    const homes = [
+      new THREE.Vector3(-4.3, 0, -3.75),
+      new THREE.Vector3(3.95, 0, -3.75),
+      new THREE.Vector3(-0.2, 0, -3.6),
+    ];
     homes.forEach((home, i) => {
-      const person = createPerson(this.kit, {top: 0xf7f4ef, bottom: 0x2b2522, skin: SKIN_COLORS[(i + 1) % SKIN_COLORS.length], hair: HAIR_COLORS[i], apron: 0x2b2522}, i * 1.7);
+      const person = createPerson(
+        this.kit,
+        {
+          top: 0xf7f4ef,
+          bottom: 0x2b2522,
+          skin: SKIN_COLORS[(i + 1) % SKIN_COLORS.length],
+          hair: HAIR_COLORS[i],
+          apron: 0x2b2522,
+        },
+        i * 1.7,
+      );
       person.root.position.copy(home);
       this.staff.add(person.root);
 
@@ -663,7 +689,13 @@ export class FloorScene {
       label.visible = false;
       person.root.add(label);
 
-      const routeMaterial = new THREE.LineDashedMaterial({color: 0x3563b0, dashSize: 0.25, gapSize: 0.18, transparent: true, opacity: 0.85});
+      const routeMaterial = new THREE.LineDashedMaterial({
+        color: 0x3563b0,
+        dashSize: 0.25,
+        gapSize: 0.18,
+        transparent: true,
+        opacity: 0.85,
+      });
       const route = new THREE.Line(new THREE.BufferGeometry(), routeMaterial);
       route.visible = false;
       route.frustumCulled = false;
@@ -849,7 +881,10 @@ export class FloorScene {
   private seatWorld(entry: TableEntry, index: number): {position: THREE.Vector3; facing: number} {
     entry.group.updateMatrixWorld(true);
     const seat = entry.seats[index];
-    return {position: seat.position.clone().applyMatrix4(entry.group.matrixWorld), facing: seat.facing + entry.group.rotation.y};
+    return {
+      position: seat.position.clone().applyMatrix4(entry.group.matrixWorld),
+      facing: seat.facing + entry.group.rotation.y,
+    };
   }
 
   private addGuest(entry: TableEntry, order: number, animate: boolean): void {
@@ -1060,7 +1095,10 @@ export class FloorScene {
     const height = seatKind === 'stool' ? 1.05 : 0.76;
 
     const topMaterial = new THREE.MeshStandardMaterial({color: 0xb98557, roughness: 0.55, metalness: 0.02});
-    const legMaterial = this.material('leg', () => new THREE.MeshStandardMaterial({color: 0x3b2f2a, roughness: 0.6, metalness: 0.3}));
+    const legMaterial = this.material(
+      'leg',
+      () => new THREE.MeshStandardMaterial({color: 0x3b2f2a, roughness: 0.6, metalness: 0.3}),
+    );
     let radius = 0;
     let length = 0;
     let depth = 0;
@@ -1070,19 +1108,37 @@ export class FloorScene {
       // Banquette en vis-à-vis contre le mur : table, assise et dossier de chaque côté.
       length = BOOTH_LENGTH;
       depth = 0.8;
-      const top = new THREE.Mesh(this.geometry('booth-top', () => new THREE.BoxGeometry(length, 0.05, depth)), topMaterial);
+      const top = new THREE.Mesh(
+        this.geometry('booth-top', () => new THREE.BoxGeometry(length, 0.05, depth)),
+        topMaterial,
+      );
       top.position.y = height;
-      const leg = new THREE.Mesh(this.geometry('booth-leg', () => new THREE.CylinderGeometry(0.06, 0.06, height, 12)), legMaterial);
+      const leg = new THREE.Mesh(
+        this.geometry('booth-leg', () => new THREE.CylinderGeometry(0.06, 0.06, height, 12)),
+        legMaterial,
+      );
       leg.position.y = height / 2;
       group.add(top, leg);
       const sofa = this.material('sofa', () => new THREE.MeshStandardMaterial({color: 0x3f5a4a, roughness: 0.85}));
-      const frame = this.material('sofa-frame', () => new THREE.MeshStandardMaterial({color: 0x5a3826, roughness: 0.6}));
+      const frame = this.material(
+        'sofa-frame',
+        () => new THREE.MeshStandardMaterial({color: 0x5a3826, roughness: 0.6}),
+      );
       for (const side of [-1, 1]) {
-        const base = new THREE.Mesh(this.geometry('booth-base', () => new THREE.BoxGeometry(length + 0.15, 0.3, 0.52)), frame);
+        const base = new THREE.Mesh(
+          this.geometry('booth-base', () => new THREE.BoxGeometry(length + 0.15, 0.3, 0.52)),
+          frame,
+        );
         base.position.set(0, 0.15, side * 0.68);
-        const seat = new THREE.Mesh(this.geometry('booth-seat', () => new THREE.BoxGeometry(length + 0.15, 0.14, 0.5)), sofa);
+        const seat = new THREE.Mesh(
+          this.geometry('booth-seat', () => new THREE.BoxGeometry(length + 0.15, 0.14, 0.5)),
+          sofa,
+        );
         seat.position.set(0, 0.37, side * 0.68);
-        const back = new THREE.Mesh(this.geometry('booth-back', () => new THREE.BoxGeometry(length + 0.15, 0.72, 0.14)), sofa);
+        const back = new THREE.Mesh(
+          this.geometry('booth-back', () => new THREE.BoxGeometry(length + 0.15, 0.72, 0.14)),
+          sofa,
+        );
         back.position.set(0, 0.72, side * 1.0);
         group.add(base, seat, back);
       }
@@ -1098,22 +1154,39 @@ export class FloorScene {
       if (data.shape === 'round') {
         radius = data.capacity <= 2 ? 0.42 : data.capacity <= 4 ? 0.62 : 0.82;
         length = depth = radius * 2;
-        const top = new THREE.Mesh(this.geometry(`round-top-${radius}`, () => new THREE.CylinderGeometry(radius, radius, 0.05, 40)), topMaterial);
+        const top = new THREE.Mesh(
+          this.geometry(`round-top-${radius}`, () => new THREE.CylinderGeometry(radius, radius, 0.05, 40)),
+          topMaterial,
+        );
         top.position.y = height;
-        const leg = new THREE.Mesh(this.geometry(`round-leg-${height}`, () => new THREE.CylinderGeometry(0.05, 0.05, height, 12)), legMaterial);
+        const leg = new THREE.Mesh(
+          this.geometry(`round-leg-${height}`, () => new THREE.CylinderGeometry(0.05, 0.05, height, 12)),
+          legMaterial,
+        );
         leg.position.y = height / 2;
-        const foot = new THREE.Mesh(this.geometry('round-foot', () => new THREE.CylinderGeometry(0.28, 0.32, 0.03, 24)), legMaterial);
+        const foot = new THREE.Mesh(
+          this.geometry('round-foot', () => new THREE.CylinderGeometry(0.28, 0.32, 0.03, 24)),
+          legMaterial,
+        );
         foot.position.y = 0.015;
         group.add(top, leg, foot);
       } else {
         length = data.shape === 'square' ? 0.8 : 0.65 * Math.ceil(data.capacity / 2) + 0.3;
         depth = data.shape === 'square' ? 0.8 : 0.9;
         radius = Math.max(length, depth) / 2;
-        const top = new THREE.Mesh(this.geometry(`box-top-${length}-${depth}`, () => new THREE.BoxGeometry(length, 0.05, depth)), topMaterial);
+        const top = new THREE.Mesh(
+          this.geometry(`box-top-${length}-${depth}`, () => new THREE.BoxGeometry(length, 0.05, depth)),
+          topMaterial,
+        );
         top.position.y = height;
         group.add(top);
         const legGeometry = this.geometry(`box-leg-${height}`, () => new THREE.BoxGeometry(0.05, height, 0.05));
-        for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        for (const [sx, sz] of [
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ]) {
           const leg = new THREE.Mesh(legGeometry, legMaterial);
           leg.position.set(sx * (length / 2 - 0.08), height / 2, sz * (depth / 2 - 0.08));
           group.add(leg);
@@ -1129,8 +1202,16 @@ export class FloorScene {
     }
 
     const ringRadius = seatKind === 'booth' ? 0.95 : radius + 0.72;
-    const ringMaterial = new THREE.MeshBasicMaterial({color: STATUS_COLORS[data.status], transparent: true, opacity: 0.55, depthWrite: false});
-    const ring = new THREE.Mesh(this.geometry(`ring-${ringRadius}`, () => new THREE.RingGeometry(ringRadius, ringRadius + 0.14, 56)), ringMaterial);
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      color: STATUS_COLORS[data.status],
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    const ring = new THREE.Mesh(
+      this.geometry(`ring-${ringRadius}`, () => new THREE.RingGeometry(ringRadius, ringRadius + 0.14, 56)),
+      ringMaterial,
+    );
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = 0.012;
     group.add(ring);
@@ -1247,11 +1328,17 @@ export class FloorScene {
     const foodGeo = this.geometry('dish-food', () => new THREE.SphereGeometry(0.07, 12, 8));
     const glassGeo = this.geometry('dish-glass', () => new THREE.CylinderGeometry(0.035, 0.03, 0.12, 12));
     const white = this.kit.color(0xf4f2ee, 0.4);
-    const glass = this.material('glass', () => new THREE.MeshStandardMaterial({color: 0xdfeff7, transparent: true, opacity: 0.45, roughness: 0.1}));
+    const glass = this.material(
+      'glass',
+      () => new THREE.MeshStandardMaterial({color: 0xdfeff7, transparent: true, opacity: 0.45, roughness: 0.1}),
+    );
     entry.seats.forEach((seat, i) => {
       let spot: THREE.Vector3;
       if (entry.data.shape === 'round' && entry.seatKind !== 'booth') {
-        spot = seat.position.clone().setY(0).setLength(Math.max(0.15, entry.radius - 0.18));
+        spot = seat.position
+          .clone()
+          .setY(0)
+          .setLength(Math.max(0.15, entry.radius - 0.18));
       } else if (entry.data.shape === 'square' && entry.seatKind !== 'booth') {
         spot = seat.position.clone().setY(0).setLength(0.22);
       } else {
@@ -1260,7 +1347,10 @@ export class FloorScene {
       const y = entry.height + 0.035;
       const plate = new THREE.Mesh(plateGeo, white);
       plate.position.set(spot.x, y, spot.z);
-      const food = new THREE.Mesh(foodGeo, this.kit.color(FOOD_COLORS[(entry.data.number + i) % FOOD_COLORS.length], 0.7));
+      const food = new THREE.Mesh(
+        foodGeo,
+        this.kit.color(FOOD_COLORS[(entry.data.number + i) % FOOD_COLORS.length], 0.7),
+      );
       food.position.set(spot.x, y + 0.03, spot.z);
       food.scale.set(1, 0.45, 1);
       const side = new THREE.Vector3(-spot.z, 0, spot.x).setLength(0.17);
@@ -1292,7 +1382,9 @@ export class FloorScene {
         rec.ticket = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({roughness: 0.9}));
         this.ticketGroup.add(rec.ticket);
       }
-      (rec.ticket.material as THREE.MeshStandardMaterial).color.setHex(rec.data.status === 'pending' ? 0xfff1c2 : 0xd3e3ff);
+      (rec.ticket.material as THREE.MeshStandardMaterial).color.setHex(
+        rec.data.status === 'pending' ? 0xfff1c2 : 0xd3e3ff,
+      );
       rec.ticket.position.set(PASS.x0 + 0.25 + (i % 30) * 0.22, 1.83, PASS.z + 0.22);
       i++;
     }
@@ -1311,10 +1403,21 @@ export class FloorScene {
     const plate = new THREE.Group();
     const white = this.kit.color(0xf4f2ee, 0.4);
     const metal = this.kit.color(0xd5d8dc, 0.25, 0.8);
-    plate.add(new THREE.Mesh(this.geometry('pass-plate', () => new THREE.CylinderGeometry(0.17, 0.14, 0.025, 22)), white));
-    const dome = new THREE.Mesh(this.geometry('pass-dome', () => new THREE.SphereGeometry(0.15, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)), metal);
+    plate.add(
+      new THREE.Mesh(
+        this.geometry('pass-plate', () => new THREE.CylinderGeometry(0.17, 0.14, 0.025, 22)),
+        white,
+      ),
+    );
+    const dome = new THREE.Mesh(
+      this.geometry('pass-dome', () => new THREE.SphereGeometry(0.15, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2)),
+      metal,
+    );
     dome.position.y = 0.015;
-    const knob = new THREE.Mesh(this.geometry('pass-knob', () => new THREE.SphereGeometry(0.025, 8, 6)), metal);
+    const knob = new THREE.Mesh(
+      this.geometry('pass-knob', () => new THREE.SphereGeometry(0.025, 8, 6)),
+      metal,
+    );
     knob.position.y = 0.17;
     plate.add(dome, knob);
     plate.traverse((o) => (o.castShadow = true));
@@ -1417,16 +1520,41 @@ export class FloorScene {
       return o;
     };
     const counterColor = kind === 'hot' ? 0x45484e : kind === 'pastry' ? 0xe8e1d6 : 0xc9cdd2;
-    add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, 0.7), k.color(counterColor, 0.4, kind === 'pastry' ? 0 : 0.6)), 0, 0.45, KITCHEN.workZ);
+    add(
+      new THREE.Mesh(new THREE.BoxGeometry(w, 0.9, 0.7), k.color(counterColor, 0.4, kind === 'pastry' ? 0 : 0.6)),
+      0,
+      0.45,
+      KITCHEN.workZ,
+    );
     this.staticBlocks.push((g) => g.blockRect(x, KITCHEN.workZ, w, 0.7, 0, PAD));
 
-    const cook = createPerson(k, {top: 0xf7f7f4, bottom: 0x2f3542, skin: SKIN_COLORS[(s.position + 2) % SKIN_COLORS.length], apron: 0xe9e9e6, toque: true}, s.position * 1.3);
+    const cook = createPerson(
+      k,
+      {
+        top: 0xf7f7f4,
+        bottom: 0x2f3542,
+        skin: SKIN_COLORS[(s.position + 2) % SKIN_COLORS.length],
+        apron: 0xe9e9e6,
+        toque: true,
+      },
+      s.position * 1.3,
+    );
     cook.root.position.set(0, 0, KITCHEN.cookZ);
     group.add(cook.root);
     const labelEl = this.stationLabel(s.name, new THREE.Vector3(0, 2.45, KITCHEN.cookZ), group);
     const top = 0.9;
     const spacing = Math.min(0.55, (w - 0.3) / 3);
-    const steamMat = this.material('steam', () => new THREE.MeshStandardMaterial({color: 0xffffff, transparent: true, opacity: 0.35, roughness: 1, depthWrite: false}));
+    const steamMat = this.material(
+      'steam',
+      () =>
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.35,
+          roughness: 1,
+          depthWrite: false,
+        }),
+    );
     const steamGeo = this.geometry('steam', () => new THREE.SphereGeometry(0.07, 8, 6));
     const makeSteam = (px: number, py: number, pz: number) => {
       const puffs: THREE.Mesh[] = [];
@@ -1452,8 +1580,23 @@ export class FloorScene {
 
     if (kind === 'hot') {
       // Piano : brûleurs, casserole, poêle et marmite ; flammes et vapeur quand ça cuit.
-      add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, 0.7), k.color(0x1f2124, 0.5, 0.4)), 0, top + 0.015, KITCHEN.workZ);
-      const flameMat = this.material('flame', () => new THREE.MeshStandardMaterial({color: 0xff8a2a, emissive: 0xff5a00, emissiveIntensity: 2.2, transparent: true, opacity: 0.85}));
+      add(
+        new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, 0.7), k.color(0x1f2124, 0.5, 0.4)),
+        0,
+        top + 0.015,
+        KITCHEN.workZ,
+      );
+      const flameMat = this.material(
+        'flame',
+        () =>
+          new THREE.MeshStandardMaterial({
+            color: 0xff8a2a,
+            emissive: 0xff5a00,
+            emissiveIntensity: 2.2,
+            transparent: true,
+            opacity: 0.85,
+          }),
+      );
       const flameGeo = this.geometry('flame', () => new THREE.ConeGeometry(0.11, 0.1, 12, 1, true));
       const steel = k.color(0xbfc4c9, 0.3, 0.8);
       const dark = k.color(0x2a2a2c, 0.5, 0.5);
@@ -1467,13 +1610,24 @@ export class FloorScene {
         let vesselTop: number;
         if (i === 1) {
           vessel = add(new THREE.Group(), bx, top + 0.06, z);
-          vessel.add(new THREE.Mesh(this.geometry('pan', () => new THREE.CylinderGeometry(0.2, 0.16, 0.05, 20)), dark));
-          const handle = new THREE.Mesh(this.geometry('pan-handle', () => new THREE.BoxGeometry(0.04, 0.03, 0.32)), dark);
+          vessel.add(
+            new THREE.Mesh(
+              this.geometry('pan', () => new THREE.CylinderGeometry(0.2, 0.16, 0.05, 20)),
+              dark,
+            ),
+          );
+          const handle = new THREE.Mesh(
+            this.geometry('pan-handle', () => new THREE.BoxGeometry(0.04, 0.03, 0.32)),
+            dark,
+          );
           handle.position.set(0, 0.02, -0.34);
           vessel.add(handle);
           content = new THREE.Group();
           for (let j = 0; j < 4; j++) {
-            const bit = new THREE.Mesh(this.geometry('pan-bit', () => new THREE.SphereGeometry(0.045, 8, 6)), k.color(FOOD_COLORS[j % FOOD_COLORS.length], 0.7));
+            const bit = new THREE.Mesh(
+              this.geometry('pan-bit', () => new THREE.SphereGeometry(0.045, 8, 6)),
+              k.color(FOOD_COLORS[j % FOOD_COLORS.length], 0.7),
+            );
             bit.position.set(Math.cos(j * 1.6) * 0.09, 0.04, Math.sin(j * 1.6) * 0.09);
             content.add(bit);
           }
@@ -1482,8 +1636,16 @@ export class FloorScene {
         } else {
           const h = i === 0 ? 0.24 : 0.2;
           vessel = add(new THREE.Group(), bx, top + 0.04 + h / 2, z);
-          vessel.add(new THREE.Mesh(this.geometry(`pot-${h}`, () => new THREE.CylinderGeometry(0.16, 0.15, h, 20)), steel));
-          content = new THREE.Mesh(this.geometry('pot-liquid', () => new THREE.CylinderGeometry(0.145, 0.145, 0.01, 20)), k.color(i === 0 ? 0xc0652e : 0x9a7a3a, 0.4));
+          vessel.add(
+            new THREE.Mesh(
+              this.geometry(`pot-${h}`, () => new THREE.CylinderGeometry(0.16, 0.15, h, 20)),
+              steel,
+            ),
+          );
+          content = new THREE.Mesh(
+            this.geometry('pot-liquid', () => new THREE.CylinderGeometry(0.145, 0.145, 0.01, 20)),
+            k.color(i === 0 ? 0xc0652e : 0x9a7a3a, 0.4),
+          );
           content.position.y = h / 2 - 0.02;
           vessel.add(content);
           vesselTop = top + 0.06 + h;
@@ -1506,22 +1668,70 @@ export class FloorScene {
     } else {
       // Froid (dressage) ou pâtisserie : planche ou bol, assiettes qui se garnissent au fil du travail.
       const cold = kind === 'cold';
-      add(new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, 0.7), k.color(cold ? 0xdfe3e7 : 0xf1ece4, 0.25, cold ? 0.6 : 0)), 0, top + 0.015, KITCHEN.workZ);
+      add(
+        new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, 0.7), k.color(cold ? 0xdfe3e7 : 0xf1ece4, 0.25, cold ? 0.6 : 0)),
+        0,
+        top + 0.015,
+        KITCHEN.workZ,
+      );
       const tool = new THREE.Group();
       if (cold) {
-        add(new THREE.Mesh(this.geometry('board', () => new THREE.BoxGeometry(0.45, 0.03, 0.3)), k.color(0xb08454, 0.7)), 0, top + 0.045, KITCHEN.workZ - 0.18);
+        add(
+          new THREE.Mesh(
+            this.geometry('board', () => new THREE.BoxGeometry(0.45, 0.03, 0.3)),
+            k.color(0xb08454, 0.7),
+          ),
+          0,
+          top + 0.045,
+          KITCHEN.workZ - 0.18,
+        );
         for (let j = 0; j < 3; j++) {
-          add(new THREE.Mesh(this.geometry('veg', () => new THREE.SphereGeometry(0.045, 8, 6)), k.color([0xc0392b, 0x6f9e4a, 0xe0c068][j], 0.6)), -0.12 + j * 0.1, top + 0.09, KITCHEN.workZ - 0.18);
+          add(
+            new THREE.Mesh(
+              this.geometry('veg', () => new THREE.SphereGeometry(0.045, 8, 6)),
+              k.color([0xc0392b, 0x6f9e4a, 0xe0c068][j], 0.6),
+            ),
+            -0.12 + j * 0.1,
+            top + 0.09,
+            KITCHEN.workZ - 0.18,
+          );
         }
-        const blade = new THREE.Mesh(this.geometry('knife', () => new THREE.BoxGeometry(0.015, 0.03, 0.24)), k.color(0xdfe3e7, 0.2, 0.9));
+        const blade = new THREE.Mesh(
+          this.geometry('knife', () => new THREE.BoxGeometry(0.015, 0.03, 0.24)),
+          k.color(0xdfe3e7, 0.2, 0.9),
+        );
         blade.position.z = 0.1;
         tool.add(blade);
         pose = 'chop';
       } else {
-        const bowl = add(new THREE.Mesh(this.geometry('bowl', () => new THREE.SphereGeometry(0.16, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2)), k.color(0xf4f2ee, 0.4)), 0, top + 0.17, KITCHEN.workZ - 0.15);
-        bowl.add(new THREE.Mesh(this.geometry('batter', () => new THREE.CylinderGeometry(0.14, 0.14, 0.01, 18)), k.color(0x6b3b22, 0.5)));
-        add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.3), k.color(0xb5482f, 0.4, 0.2)), Math.min(0.9, w / 2 - 0.2), top + 0.21, KITCHEN.workZ - 0.12);
-        const whisk = new THREE.Mesh(this.geometry('whisk', () => new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6)), k.color(0xdfe3e7, 0.2, 0.9));
+        const bowl = add(
+          new THREE.Mesh(
+            this.geometry(
+              'bowl',
+              () => new THREE.SphereGeometry(0.16, 18, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+            ),
+            k.color(0xf4f2ee, 0.4),
+          ),
+          0,
+          top + 0.17,
+          KITCHEN.workZ - 0.15,
+        );
+        bowl.add(
+          new THREE.Mesh(
+            this.geometry('batter', () => new THREE.CylinderGeometry(0.14, 0.14, 0.01, 18)),
+            k.color(0x6b3b22, 0.5),
+          ),
+        );
+        add(
+          new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.3), k.color(0xb5482f, 0.4, 0.2)),
+          Math.min(0.9, w / 2 - 0.2),
+          top + 0.21,
+          KITCHEN.workZ - 0.12,
+        );
+        const whisk = new THREE.Mesh(
+          this.geometry('whisk', () => new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6)),
+          k.color(0xdfe3e7, 0.2, 0.9),
+        );
         whisk.position.y = -0.1;
         tool.add(whisk);
         pose = 'whisk';
@@ -1530,10 +1740,18 @@ export class FloorScene {
       const pieceGeo = this.geometry('piece', () => new THREE.SphereGeometry(0.035, 8, 6));
       const plates = [-spacing, 0, spacing].map((px, i) => {
         const plate = add(new THREE.Group(), px, top + 0.04, KITCHEN.workZ + 0.15);
-        plate.add(new THREE.Mesh(this.geometry('dish-plate', () => new THREE.CylinderGeometry(0.12, 0.1, 0.02, 20)), k.color(0xf4f2ee, 0.4)));
+        plate.add(
+          new THREE.Mesh(
+            this.geometry('dish-plate', () => new THREE.CylinderGeometry(0.12, 0.1, 0.02, 20)),
+            k.color(0xf4f2ee, 0.4),
+          ),
+        );
         const pieces: THREE.Mesh[] = [];
         for (let j = 0; j < 5; j++) {
-          const piece = new THREE.Mesh(pieceGeo, k.color(cold ? [0x6f9e4a, 0xc0392b, 0xe0c068][j % 3] : [0x5a3020, 0xe8d9b5, 0xb5482f][j % 3], 0.6));
+          const piece = new THREE.Mesh(
+            pieceGeo,
+            k.color(cold ? [0x6f9e4a, 0xc0392b, 0xe0c068][j % 3] : [0x5a3020, 0xe8d9b5, 0xb5482f][j % 3], 0.6),
+          );
           const a = j * 1.3 + i;
           piece.position.set(j === 0 ? 0 : Math.cos(a) * 0.06, 0.03, j === 0 ? 0 : Math.sin(a) * 0.06);
           plate.add(piece);
@@ -1576,21 +1794,37 @@ export class FloorScene {
     const group = new THREE.Group();
     const k = this.kit;
     const counterTop = 1.16;
-    const tender = createPerson(k, {top: 0x2b2522, bottom: 0x2b2522, skin: SKIN_COLORS[2], hair: HAIR_COLORS[3], apron: 0x5a3826}, 4.2);
+    const tender = createPerson(
+      k,
+      {top: 0x2b2522, bottom: 0x2b2522, skin: SKIN_COLORS[2], hair: HAIR_COLORS[3], apron: 0x5a3826},
+      4.2,
+    );
     tender.root.position.set(BAR.tenderX, 0, BAR.tenderZ);
     group.add(tender.root);
     const bottle = new THREE.Group();
-    const bottleBody = new THREE.Mesh(this.geometry('bottle', () => new THREE.CylinderGeometry(0.045, 0.045, 0.22, 10)), k.color(0x2f6b3c, 0.15));
+    const bottleBody = new THREE.Mesh(
+      this.geometry('bottle', () => new THREE.CylinderGeometry(0.045, 0.045, 0.22, 10)),
+      k.color(0x2f6b3c, 0.15),
+    );
     bottleBody.position.y = -0.08;
     bottle.add(bottleBody);
     tender.handR.add(bottle);
-    const glassMat = this.material('glass', () => new THREE.MeshStandardMaterial({color: 0xdfeff7, transparent: true, opacity: 0.45, roughness: 0.1}));
+    const glassMat = this.material(
+      'glass',
+      () => new THREE.MeshStandardMaterial({color: 0xdfeff7, transparent: true, opacity: 0.45, roughness: 0.1}),
+    );
     const liquids = [0x7a2e2a, 0xe0c068, 0x5a3020];
     const glasses = [0, 1, 2].map((i) => {
       const x = BAR.tenderX - 0.45 + i * 0.32;
-      const glass = new THREE.Mesh(this.geometry('bar-glass', () => new THREE.CylinderGeometry(0.05, 0.042, 0.15, 14)), glassMat);
+      const glass = new THREE.Mesh(
+        this.geometry('bar-glass', () => new THREE.CylinderGeometry(0.05, 0.042, 0.15, 14)),
+        glassMat,
+      );
       glass.position.set(x, counterTop + 0.075, BAR.z - 0.12);
-      const liquid = new THREE.Mesh(this.geometry('bar-liquid', () => new THREE.CylinderGeometry(0.042, 0.036, 0.13, 14).translate(0, 0.065, 0)), k.color(liquids[i], 0.3));
+      const liquid = new THREE.Mesh(
+        this.geometry('bar-liquid', () => new THREE.CylinderGeometry(0.042, 0.036, 0.13, 14).translate(0, 0.065, 0)),
+        k.color(liquids[i], 0.3),
+      );
       liquid.position.set(x, counterTop + 0.01, BAR.z - 0.12);
       group.add(glass, liquid);
       return {glass, liquid};
@@ -1640,7 +1874,10 @@ export class FloorScene {
     const rooftop = style === 'rooftop';
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(width, depth),
-      new THREE.MeshStandardMaterial({map: rooftop ? tileTexture(11, 8) : parquetTexture(6, 4.5), roughness: rooftop ? 0.9 : 0.75}),
+      new THREE.MeshStandardMaterial({
+        map: rooftop ? tileTexture(11, 8) : parquetTexture(6, 4.5),
+        roughness: rooftop ? 0.9 : 0.75,
+      }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
@@ -1670,7 +1907,12 @@ export class FloorScene {
     } else {
       const wall = new THREE.MeshStandardMaterial({color: 0xe9e4dc, roughness: 0.95});
       const wainscot = new THREE.MeshStandardMaterial({color: 0x5f6b7a, roughness: 0.7});
-      const windowMat = new THREE.MeshStandardMaterial({color: 0xa8c4dc, emissive: 0x5d7fa0, emissiveIntensity: 0.25, roughness: 0.2});
+      const windowMat = new THREE.MeshStandardMaterial({
+        color: 0xa8c4dc,
+        emissive: 0x5d7fa0,
+        emissiveIntensity: 0.25,
+        roughness: 0.2,
+      });
       addBox(width, 3, 0.2, 0, 1.5, ROOM.minZ - 0.1, wall);
       addBox(0.2, 3, depth, ROOM.minX - 0.1, 1.5, 0, wall);
       addBox(width, 0.9, 0.06, 0, 0.45, ROOM.minZ + 0.03, wainscot);
@@ -1717,7 +1959,16 @@ export class FloorScene {
    * contre le mur, façade vitrée avec sas d'entrée, terrasse sur la rue.
    */
   private buildRoom(): void {
-    const box = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, solid = false) => {
+    const box = (
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z: number,
+      mat: THREE.Material,
+      solid = false,
+    ) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
       m.castShadow = m.receiveShadow = true;
@@ -1740,18 +1991,44 @@ export class FloorScene {
     ground.receiveShadow = true;
     this.scene.add(ground);
     const indoorDepth = ROOM.facadeZ - ROOM.minZ;
-    plane(22, indoorDepth, 0, ROOM.minZ + indoorDepth / 2, new THREE.MeshStandardMaterial({map: parquetTexture(6, 3.4), roughness: 0.75}));
+    plane(
+      22,
+      indoorDepth,
+      0,
+      ROOM.minZ + indoorDepth / 2,
+      new THREE.MeshStandardMaterial({map: parquetTexture(6, 3.4), roughness: 0.75}),
+    );
     plane(10.15, 3.4, -0.2, -6.3, new THREE.MeshStandardMaterial({map: tileTexture(7, 2.4), roughness: 0.8}), 0.004);
     plane(5.8, 3.4, -8.1, -6.3, new THREE.MeshStandardMaterial({map: tileTexture(4, 2.4), roughness: 0.8}), 0.004);
     plane(6.2, 3.1, 7.9, -6.45, new THREE.MeshStandardMaterial({color: 0x4a3a30, roughness: 0.8}), 0.004);
-    plane(22, ROOM.maxZ - ROOM.facadeZ, 0, (ROOM.maxZ + ROOM.facadeZ) / 2, new THREE.MeshStandardMaterial({map: tileTexture(11, 1.7), roughness: 0.9}), -0.004);
+    plane(
+      22,
+      ROOM.maxZ - ROOM.facadeZ,
+      0,
+      (ROOM.maxZ + ROOM.facadeZ) / 2,
+      new THREE.MeshStandardMaterial({map: tileTexture(11, 1.7), roughness: 0.9}),
+      -0.004,
+    );
     // Paillasson du sas.
-    plane(1.6, 0.9, DOOR_X, ROOM.facadeZ + 0.55, new THREE.MeshStandardMaterial({color: 0x3a3330, roughness: 1}), 0.008);
+    plane(
+      1.6,
+      0.9,
+      DOOR_X,
+      ROOM.facadeZ + 0.55,
+      new THREE.MeshStandardMaterial({color: 0x3a3330, roughness: 1}),
+      0.008,
+    );
 
     const wall = new THREE.MeshStandardMaterial({color: 0xefe6da, roughness: 0.95});
     const cap = new THREE.MeshStandardMaterial({color: 0x2a2d33, roughness: 0.6});
     const wainscot = new THREE.MeshStandardMaterial({color: 0x7c4f37, roughness: 0.7});
-    const glass = new THREE.MeshStandardMaterial({color: 0xbcd3e3, transparent: true, opacity: 0.22, roughness: 0.05, depthWrite: false});
+    const glass = new THREE.MeshStandardMaterial({
+      color: 0xbcd3e3,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.05,
+      depthWrite: false,
+    });
     const steel = new THREE.MeshStandardMaterial({color: 0xbfc4c9, metalness: 0.75, roughness: 0.3});
     const wood = new THREE.MeshStandardMaterial({color: 0x5a3826, roughness: 0.5});
     const marble = new THREE.MeshStandardMaterial({color: 0xe9e2d6, roughness: 0.25});
@@ -1770,14 +2047,27 @@ export class FloorScene {
     // Lambris le long de la salle.
     box(0.05, 0.9, 7.4, ROOM.maxX - 0.02, 0.45, 1.0, wainscot);
     // Tableaux au-dessus des banquettes.
-    for (const z of [-0.9, 1.2, 3.3]) box(0.04, 0.6, 0.9, ROOM.maxX - 0.03, 1.75, z, new THREE.MeshStandardMaterial({color: [0x8a5a3a, 0x3e5c76, 0xa0484a][Math.round(z + 1) % 3], roughness: 0.6}));
+    for (const z of [-0.9, 1.2, 3.3])
+      box(
+        0.04,
+        0.6,
+        0.9,
+        ROOM.maxX - 0.03,
+        1.75,
+        z,
+        new THREE.MeshStandardMaterial({color: [0x8a5a3a, 0x3e5c76, 0xa0484a][Math.round(z + 1) % 3], roughness: 0.6}),
+      );
 
     // Façade vitrée et sas d'entrée.
-    for (const [x0, x1] of [[ROOM.minX, DOOR.x0], [DOOR.x1, ROOM.maxX]]) {
+    for (const [x0, x1] of [
+      [ROOM.minX, DOOR.x0],
+      [DOOR.x1, ROOM.maxX],
+    ]) {
       const w = x1 - x0;
       box(w, 0.25, 0.16, (x0 + x1) / 2, 0.125, ROOM.facadeZ, cap, true);
       box(w, 1.95, 0.05, (x0 + x1) / 2, 1.22, ROOM.facadeZ, glass);
-      for (let x = x0; x <= x1 + 0.01; x += w / Math.max(1, Math.round(w / 2.2))) box(0.1, H, 0.1, x, H / 2, ROOM.facadeZ, cap);
+      for (let x = x0; x <= x1 + 0.01; x += w / Math.max(1, Math.round(w / 2.2)))
+        box(0.1, H, 0.1, x, H / 2, ROOM.facadeZ, cap);
     }
     box(DOOR.x1 - DOOR.x0 + 0.2, 0.2, 0.16, DOOR_X, H - 0.1, ROOM.facadeZ, cap);
     for (const x of [DOOR.x0, DOOR.x1]) {
@@ -1806,7 +2096,15 @@ export class FloorScene {
     box(9.6, 0.04, 0.3, -0.2, 2.15, -7.85, steel);
     box(0.15, 2.4, 3.0, 4.8, 1.2, -6.5, wall, true);
     box(PASS.x1 - PASS.x0, 1.05, 0.6, (PASS.x0 + PASS.x1) / 2, 0.525, PASS.z, steel, true);
-    box(PASS.x1 - PASS.x0 + 0.1, 0.04, 0.72, (PASS.x0 + PASS.x1) / 2, PASS.top - 0.02, PASS.z, new THREE.MeshStandardMaterial({color: 0xe5e7ea, metalness: 0.8, roughness: 0.2}));
+    box(
+      PASS.x1 - PASS.x0 + 0.1,
+      0.04,
+      0.72,
+      (PASS.x0 + PASS.x1) / 2,
+      PASS.top - 0.02,
+      PASS.z,
+      new THREE.MeshStandardMaterial({color: 0xe5e7ea, metalness: 0.8, roughness: 0.2}),
+    );
     // Portes battantes de part et d'autre de la passe.
     box(PASS.x0 + 5.2, 1.9, 0.08, (PASS.x0 - 5.2) / 2, 0.95, PASS.z, wood, true);
     box(4.8 - PASS.x1, 1.9, 0.08, (PASS.x1 + 4.8) / 2, 0.95, PASS.z, wood, true);
@@ -1829,7 +2127,11 @@ export class FloorScene {
     box(5.6, 0.9, 0.5, 7.95, 0.45, -7.7, wood, true);
     box(5.6, 0.04, 0.3, 7.95, 1.45, -7.85, wood);
     box(5.6, 0.04, 0.3, 7.95, 1.9, -7.85, wood);
-    const bottles = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.32, 10), new THREE.MeshStandardMaterial({roughness: 0.15, metalness: 0.1}), 40);
+    const bottles = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 0.32, 10),
+      new THREE.MeshStandardMaterial({roughness: 0.15, metalness: 0.1}),
+      40,
+    );
     const m = new THREE.Matrix4();
     const bottleColors = [0x2f6b3c, 0x7a2e2a, 0xc8a24a, 0x3a4f7a, 0x8a8f96];
     for (let i = 0; i < 40; i++) {
@@ -1842,7 +2144,10 @@ export class FloorScene {
     box(0.08, 0.35, 0.08, 8.9, 1.33, BAR.z - 0.1, steel);
     const bulb = new THREE.MeshStandardMaterial({color: 0xffe2b0, emissive: 0xffb36b, emissiveIntensity: 1.4});
     for (const x of [6.4, 8.0, 9.6]) {
-      const lamp = new THREE.Mesh(this.geometry('bulb', () => new THREE.SphereGeometry(0.12, 12, 10)), bulb);
+      const lamp = new THREE.Mesh(
+        this.geometry('bulb', () => new THREE.SphereGeometry(0.12, 12, 10)),
+        bulb,
+      );
       lamp.position.set(x, 2.45, BAR.z + 0.1);
       this.scene.add(lamp);
     }
@@ -1853,7 +2158,10 @@ export class FloorScene {
     const leaves = new THREE.MeshStandardMaterial({color: 0x4f7d4a, roughness: 0.9});
     const plant = (x: number, z: number) => {
       box(0.5, 0.5, 0.5, x, 0.25, z, planter, true);
-      const foliage = new THREE.Mesh(this.geometry('foliage', () => new THREE.IcosahedronGeometry(0.42, 1)), leaves);
+      const foliage = new THREE.Mesh(
+        this.geometry('foliage', () => new THREE.IcosahedronGeometry(0.42, 1)),
+        leaves,
+      );
       foliage.position.set(x, 0.95, z);
       foliage.scale.set(1, 1.3, 1);
       foliage.castShadow = true;
@@ -1863,10 +2171,16 @@ export class FloorScene {
     plant(10.45, -3.6);
     plant(-10.45, -3.95);
     plant(4.4, 4.05);
-    for (const [from, to] of [[-10.8, DOOR.x0 - 0.3], [DOOR.x1 + 0.3, 10.8]]) {
+    for (const [from, to] of [
+      [-10.8, DOOR.x0 - 0.3],
+      [DOOR.x1 + 0.3, 10.8],
+    ]) {
       box(to - from, 0.45, 0.45, (from + to) / 2, 0.225, ROOM.maxZ - 0.15, planter, true);
       for (let x = from + 0.4; x < to; x += 0.75) {
-        const bush = new THREE.Mesh(this.geometry('bush', () => new THREE.IcosahedronGeometry(0.32, 1)), leaves);
+        const bush = new THREE.Mesh(
+          this.geometry('bush', () => new THREE.IcosahedronGeometry(0.32, 1)),
+          leaves,
+        );
         bush.position.set(x, 0.62, ROOM.maxZ - 0.15);
         bush.castShadow = true;
         this.scene.add(bush);
@@ -1887,13 +2201,24 @@ export class FloorScene {
   private createChair(): THREE.Group {
     const wood = this.material('chair', () => new THREE.MeshStandardMaterial({color: 0x7a4f35, roughness: 0.6}));
     const chair = new THREE.Group();
-    const seat = new THREE.Mesh(this.geometry('chair-seat', () => new THREE.BoxGeometry(0.42, 0.05, 0.42)), wood);
+    const seat = new THREE.Mesh(
+      this.geometry('chair-seat', () => new THREE.BoxGeometry(0.42, 0.05, 0.42)),
+      wood,
+    );
     seat.position.y = 0.46;
-    const back = new THREE.Mesh(this.geometry('chair-back', () => new THREE.BoxGeometry(0.42, 0.42, 0.05)), wood);
+    const back = new THREE.Mesh(
+      this.geometry('chair-back', () => new THREE.BoxGeometry(0.42, 0.42, 0.05)),
+      wood,
+    );
     back.position.set(0, 0.7, 0.19);
     chair.add(seat, back);
     const leg = this.geometry('chair-leg', () => new THREE.BoxGeometry(0.04, 0.46, 0.04));
-    for (const [x, z] of [[0.17, 0.17], [0.17, -0.17], [-0.17, 0.17], [-0.17, -0.17]]) {
+    for (const [x, z] of [
+      [0.17, 0.17],
+      [0.17, -0.17],
+      [-0.17, 0.17],
+      [-0.17, -0.17],
+    ]) {
       const l = new THREE.Mesh(leg, wood);
       l.position.set(x, 0.23, z);
       chair.add(l);
@@ -1903,14 +2228,29 @@ export class FloorScene {
   }
 
   private createStool(): THREE.Group {
-    const metal = this.material('stool-metal', () => new THREE.MeshStandardMaterial({color: 0x2b2522, metalness: 0.6, roughness: 0.4}));
-    const leather = this.material('stool-seat', () => new THREE.MeshStandardMaterial({color: 0x8a3b2a, roughness: 0.6}));
+    const metal = this.material(
+      'stool-metal',
+      () => new THREE.MeshStandardMaterial({color: 0x2b2522, metalness: 0.6, roughness: 0.4}),
+    );
+    const leather = this.material(
+      'stool-seat',
+      () => new THREE.MeshStandardMaterial({color: 0x8a3b2a, roughness: 0.6}),
+    );
     const stool = new THREE.Group();
-    const seat = new THREE.Mesh(this.geometry('stool-seat', () => new THREE.CylinderGeometry(0.19, 0.19, 0.07, 20)), leather);
+    const seat = new THREE.Mesh(
+      this.geometry('stool-seat', () => new THREE.CylinderGeometry(0.19, 0.19, 0.07, 20)),
+      leather,
+    );
     seat.position.y = 0.76;
-    const leg = new THREE.Mesh(this.geometry('stool-leg', () => new THREE.CylinderGeometry(0.035, 0.035, 0.74, 10)), metal);
+    const leg = new THREE.Mesh(
+      this.geometry('stool-leg', () => new THREE.CylinderGeometry(0.035, 0.035, 0.74, 10)),
+      metal,
+    );
     leg.position.y = 0.37;
-    const foot = new THREE.Mesh(this.geometry('stool-foot', () => new THREE.CylinderGeometry(0.2, 0.22, 0.03, 20)), metal);
+    const foot = new THREE.Mesh(
+      this.geometry('stool-foot', () => new THREE.CylinderGeometry(0.2, 0.22, 0.03, 20)),
+      metal,
+    );
     foot.position.y = 0.015;
     stool.add(seat, leg, foot);
     stool.traverse((o) => (o.castShadow = o.receiveShadow = true));
@@ -1944,7 +2284,12 @@ function computeSeats(data: TableVisual, footprint: number): Seat[] {
     }
   } else if (data.shape === 'square') {
     const d = 0.75;
-    const spots = [[0, -d], [0, d], [-d, 0], [d, 0]].slice(0, data.capacity);
+    const spots = [
+      [0, -d],
+      [0, d],
+      [-d, 0],
+      [d, 0],
+    ].slice(0, data.capacity);
     for (const [x, z] of spots) seats.push({position: new THREE.Vector3(x, 0, z), facing: facingOut(x, z)});
   } else {
     const perSide = Math.ceil(data.capacity / 2);
@@ -1961,7 +2306,14 @@ function computeSeats(data: TableVisual, footprint: number): Seat[] {
 }
 
 function layoutChanged(a: TableVisual, b: TableVisual): boolean {
-  return a.x !== b.x || a.z !== b.z || a.rotation !== b.rotation || a.shape !== b.shape || a.capacity !== b.capacity || a.zone !== b.zone;
+  return (
+    a.x !== b.x ||
+    a.z !== b.z ||
+    a.rotation !== b.rotation ||
+    a.shape !== b.shape ||
+    a.capacity !== b.capacity ||
+    a.zone !== b.zone
+  );
 }
 
 function isOnRail(rec: OrderRecord): boolean {
@@ -2005,7 +2357,7 @@ function parquetTexture(repeatX: number, repeatY: number): THREE.CanvasTexture {
   const rows = 8;
   const h = size / rows;
   let seed = 7;
-  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let r = 0; r < rows; r++) {
     let x = -rand() * 200;
     while (x < size) {

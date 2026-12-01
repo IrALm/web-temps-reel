@@ -162,7 +162,9 @@ describe('TablePanelComponent', () => {
 
   describe('table réservée', () => {
     it("enregistre l'arrivée avec le nombre de personnes prévu", async () => {
-      await render(table({status: 'reserved', reservationName: 'M. Martin', reservationGuests: 3, reservationTime: new Date()}));
+      await render(
+        table({status: 'reserved', reservationName: 'M. Martin', reservationGuests: 3, reservationTime: new Date()}),
+      );
 
       await click(button('Accueillir les clients'));
 
@@ -175,7 +177,9 @@ describe('TablePanelComponent', () => {
 
       await click(button('Annuler la réservation'));
       expect(api.cancelReservation).not.toHaveBeenCalled();
-      expect(el.querySelector('[role="alertdialog"]')!.textContent).toContain('La réservation de M. Martin est supprimée');
+      expect(el.querySelector('[role="alertdialog"]')!.textContent).toContain(
+        'La réservation de M. Martin est supprimée',
+      );
 
       await click(el.querySelector<HTMLButtonElement>('.confirm .danger-solid')!);
       expect(api.cancelReservation).toHaveBeenCalledWith(5);

@@ -1,14 +1,4 @@
-import {
-  Body,
-  Controller,
-  ForbiddenException,
-  Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  Patch,
-  Post,
-} from '@nestjs/common';
+import {Body, Controller, ForbiddenException, Get, HttpCode, Param, ParseIntPipe, Patch, Post} from '@nestjs/common';
 import {
   reserveTableSchema,
   seatTableSchema,
@@ -81,10 +71,7 @@ export class TablesController {
 
   @Post(':number/cancel-reservation')
   @HttpCode(200)
-  cancelReservation(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('number', ParseIntPipe) number: number,
-  ) {
+  cancelReservation(@CurrentUser() user: AuthenticatedUser, @Param('number', ParseIntPipe) number: number) {
     this.requireManager(user);
     return this.tables.cancelReservation(number);
   }

@@ -1,6 +1,6 @@
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { defineConfig } from 'vitest/config';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {defineConfig} from 'vitest/config';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
 /**
@@ -10,8 +10,7 @@ import tsconfigPaths from 'vite-tsconfig-paths';
  * (port 5434, données en mémoire). Elle est vidée à chaque lancement :
  * ne jamais pointer vers la base de développement (voir test/global-setup.ts).
  */
-const databaseUrl =
-  process.env.TEST_DATABASE_URL ?? 'postgresql://test:test@localhost:5434/resto_test';
+const databaseUrl = process.env.TEST_DATABASE_URL ?? 'postgresql://test:test@localhost:5434/resto_test';
 // Lu par le globalSetup (même processus) et hérité par les workers.
 process.env.DATABASE_URL = databaseUrl;
 

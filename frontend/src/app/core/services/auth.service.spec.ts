@@ -59,7 +59,9 @@ describe('AuthService', () => {
     const auth = create();
 
     const login = auth.login('Bob Waiter', 'mauvais');
-    http.expectOne('/api/auth/login').flush({message: 'Identifiants invalides'}, {status: 401, statusText: 'Unauthorized'});
+    http
+      .expectOne('/api/auth/login')
+      .flush({message: 'Identifiants invalides'}, {status: 401, statusText: 'Unauthorized'});
 
     await expect(login).rejects.toMatchObject({status: 401});
     expect(auth.user()).toBeNull();

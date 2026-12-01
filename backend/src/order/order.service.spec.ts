@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import {BadRequestException, ConflictException, NotFoundException, UnprocessableEntityException} from '@nestjs/common';
 import {OrderService} from './order.service.js';
 
 /** Prisma et EventLogService remplacés par des doublures : on teste uniquement les règles métier. */
@@ -44,21 +39,15 @@ describe('OrderService.updateStatus', () => {
   it('renvoie 409 si la commande a changé entre-temps (concurrence optimiste)', async () => {
     const {service, prisma} = setup({id: 'o1', tableNumber: 7, status: 'cancelled'});
 
-    await expect(service.updateStatus('o1', 'pending', 'in_preparation')).rejects.toThrow(
-      ConflictException,
-    );
-    await expect(service.updateStatus('o1', 'pending', 'in_preparation')).rejects.toThrow(
-      'table 7',
-    );
+    await expect(service.updateStatus('o1', 'pending', 'in_preparation')).rejects.toThrow(ConflictException);
+    await expect(service.updateStatus('o1', 'pending', 'in_preparation')).rejects.toThrow('table 7');
     expect(prisma.order.updateMany).not.toHaveBeenCalled();
   });
 
   it('renvoie 422 pour une transition interdite', async () => {
     const {service} = setup({id: 'o1', tableNumber: 7, status: 'served'});
 
-    await expect(service.updateStatus('o1', 'served', 'pending')).rejects.toThrow(
-      UnprocessableEntityException,
-    );
+    await expect(service.updateStatus('o1', 'served', 'pending')).rejects.toThrow(UnprocessableEntityException);
   });
 
   it('fait passer une commande prête à servie', async () => {
@@ -70,9 +59,7 @@ describe('OrderService.updateStatus', () => {
   it("refuse de servir une commande qui n'est pas prête", async () => {
     const {service} = setup({id: 'o1', tableNumber: 7, status: 'in_preparation'});
 
-    await expect(service.updateStatus('o1', 'in_preparation', 'served')).rejects.toThrow(
-      UnprocessableEntityException,
-    );
+    await expect(service.updateStatus('o1', 'in_preparation', 'served')).rejects.toThrow(UnprocessableEntityException);
   });
 
   it('permet d’annuler un « servie » juste après', async () => {
@@ -82,7 +69,12 @@ describe('OrderService.updateStatus', () => {
   });
 
   it('refuse d’annuler un « servie » trop ancien', async () => {
-    const {service, prisma} = setup({id: 'o1', tableNumber: 7, status: 'served', updatedAt: new Date(Date.now() - 60_000)});
+    const {service, prisma} = setup({
+      id: 'o1',
+      tableNumber: 7,
+      status: 'served',
+      updatedAt: new Date(Date.now() - 60_000),
+    });
 
     await expect(service.updateStatus('o1', 'served', 'ready')).rejects.toThrow(/Trop tard/);
     expect(prisma.order.updateMany).not.toHaveBeenCalled();

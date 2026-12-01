@@ -1,11 +1,5 @@
 import {TestBed} from '@angular/core/testing';
-import {
-  ActivatedRouteSnapshot,
-  Router,
-  RouterStateSnapshot,
-  UrlTree,
-  provideRouter,
-} from '@angular/router';
+import {ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter} from '@angular/router';
 import type {SessionUser} from '@resto/shared';
 import {AuthService} from '../services/auth.service';
 import {authGuard} from './auth.guard';

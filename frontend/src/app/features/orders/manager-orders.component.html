@@ -4,10 +4,21 @@
     <div class="kpi" [attr.data-tone]="k.tone">
       <span class="kpi-ico" aria-hidden="true">
         @switch (k.tone) {
-          @case ('prep') { <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/></svg> }
-          @case ('ready') { <svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg> }
-          @case ('served') { <svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg> }
-          @default { <svg viewBox="0 0 24 24"><path d="M4 7h16v10H4zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg> }
+          @case ('prep') {
+            <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2" /></svg>
+          }
+          @case ('ready') {
+            <svg viewBox="0 0 24 24">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" />
+            </svg>
+          }
+          @case ('served') {
+            <svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" /></svg>
+          }
+          @default {
+            <svg viewBox="0 0 24 24"><path d="M4 7h16v10H4zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" /></svg>
+          }
         }
       </span>
       <span class="kpi-l">{{ k.label }}</span>
@@ -19,9 +30,17 @@
 <!-- Barre d'outils -->
 <div class="tools">
   <label class="search">
-    <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
     <span class="sr-only">Rechercher une commande</span>
-    <input type="search" placeholder="Rechercher : table, plat, serveur, n° de commande…" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    <input
+      type="search"
+      placeholder="Rechercher : table, plat, serveur, n° de commande…"
+      [ngModel]="search()"
+      (ngModelChange)="search.set($event)"
+    />
     @if (search()) {
       <button type="button" class="search-x" (click)="search.set('')" aria-label="Effacer la recherche">×</button>
     }
@@ -29,11 +48,21 @@
   <app-sort-menu [options]="sorts" [value]="sort()" (valueChange)="sort.set($event)" />
   <div class="views" role="group" aria-label="Présentation">
     <button type="button" [attr.aria-pressed]="view() === 'list'" (click)="view.set('list')" aria-label="Vue en liste">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
       <span>Liste</span>
     </button>
-    <button type="button" [attr.aria-pressed]="view() === 'tables'" (click)="view.set('tables')" aria-label="Vue par table">
-      <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+    <button
+      type="button"
+      [attr.aria-pressed]="view() === 'tables'"
+      (click)="view.set('tables')"
+      aria-label="Vue par table"
+    >
+      <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4" y="4" width="7" height="7" rx="1.5" />
+        <rect x="13" y="4" width="7" height="7" rx="1.5" />
+        <rect x="4" y="13" width="7" height="7" rx="1.5" />
+        <rect x="13" y="13" width="7" height="7" rx="1.5" />
+      </svg>
       <span>Par table</span>
     </button>
   </div>
@@ -48,7 +77,8 @@
     </button>
   }
   <p class="count" role="status">
-    {{ rows().length }} commande{{ rows().length > 1 ? 's' : '' }} · <b class="num">{{ rowsTotal() | number: '1.2-2' }} €</b>
+    {{ rows().length }} commande{{ rows().length > 1 ? 's' : '' }} ·
+    <b class="num">{{ rowsTotal() | number: '1.2-2' }} €</b>
     @if (search() || status() !== 'all') {
       <button type="button" class="link" (click)="clearFilters()">Effacer les filtres</button>
     }
@@ -61,7 +91,9 @@
     <button type="button" [attr.aria-sort]="ariaSort('time')" (click)="sortBy('time')">Heure</button>
     <button type="button" [attr.aria-sort]="ariaSort('table')" (click)="sortBy('table')">Table</button>
     <button type="button" [attr.aria-sort]="ariaSort('items')" (click)="sortBy('items')">Commande</button>
-    <button type="button" class="h-waiter" [attr.aria-sort]="ariaSort('waiter')" (click)="sortBy('waiter')">Serveur</button>
+    <button type="button" class="h-waiter" [attr.aria-sort]="ariaSort('waiter')" (click)="sortBy('waiter')">
+      Serveur
+    </button>
     <button type="button" class="r" [attr.aria-sort]="ariaSort('total')" (click)="sortBy('total')">Montant</button>
     <button type="button" [attr.aria-sort]="ariaSort('status')" (click)="sortBy('status')">Statut</button>
   </div>
@@ -93,7 +125,10 @@
             <span class="o-sum" [title]="summary(o)">{{ summary(o) }}</span>
             @if (r.notes.length) {
               <span class="o-notes">
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                  <path d="M12 9v4M12 17h.01" />
+                </svg>
                 {{ r.notes.join(' · ') }}
               </span>
             }
@@ -101,7 +136,8 @@
         </div>
         <div class="o-waiter">
           @if (r.waiter) {
-            <span class="avatar" aria-hidden="true">{{ r.waiter.charAt(0) }}</span>{{ r.waiter }}
+            <span class="avatar" aria-hidden="true">{{ r.waiter.charAt(0) }}</span
+            >{{ r.waiter }}
           } @else {
             <span class="muted">—</span>
           }
@@ -114,14 +150,24 @@
         </div>
         <div class="o-acts">
           @if (o.status === 'pending') {
-            <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'in_preparation'})">Commencer</button>
+            <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'in_preparation'})">
+              Commencer
+            </button>
           } @else if (o.status === 'in_preparation') {
             <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'ready'})">Prête</button>
           } @else if (o.status === 'ready') {
-            <button type="button" class="btn sm primary" (click)="advance.emit({order: o, status: 'served'})">Servie</button>
+            <button type="button" class="btn sm primary" (click)="advance.emit({order: o, status: 'served'})">
+              Servie
+            </button>
           }
           @if (o.status === 'pending' || o.status === 'in_preparation' || o.status === 'ready') {
-            <button type="button" class="btn sm danger" [class.danger-solid]="confirmingCancel() === o.id" (click)="cancel.emit(o)" [attr.aria-label]="cancelLabel(o)">
+            <button
+              type="button"
+              class="btn sm danger"
+              [class.danger-solid]="confirmingCancel() === o.id"
+              (click)="cancel.emit(o)"
+              [attr.aria-label]="cancelLabel(o)"
+            >
               {{ confirmingCancel() === o.id ? 'Confirmer ?' : 'Annuler' }}
             </button>
           }
@@ -129,7 +175,10 @@
       </li>
     } @empty {
       <li class="none">
-        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
         Aucune commande ne correspond.
         @if (search() || status() !== 'all') {
           <button type="button" class="link" (click)="clearFilters()">Effacer les filtres</button>
@@ -148,13 +197,18 @@
         @for (o of g.orders; track o.id) {
           <div class="border">
             <div class="border-head">
-              <span class="pill" [style.color]="meta[o.status].color" [style.background]="meta[o.status].bg">{{ meta[o.status].label }}</span>
+              <span class="pill" [style.color]="meta[o.status].color" [style.background]="meta[o.status].bg">{{
+                meta[o.status].label
+              }}</span>
               <span class="muted num">{{ o.createdAt | date: timeFormat(o) }}</span>
             </div>
             <app-order-photo-carousel [items]="o.items" [menu]="menu()" size="row" />
             @if (constraints(o).length) {
               <p class="mods">
-                <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+                  <path d="M12 9v4M12 17h.01" />
+                </svg>
                 {{ constraints(o).join(' · ') }}
               </p>
             }
@@ -163,13 +217,25 @@
               @if (o.status === 'pending' || o.status === 'in_preparation' || o.status === 'ready') {
                 <div class="border-actions">
                   @if (o.status === 'pending') {
-                    <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'in_preparation'})">Commencer</button>
+                    <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'in_preparation'})">
+                      Commencer
+                    </button>
                   } @else if (o.status === 'in_preparation') {
-                    <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'ready'})">Prête</button>
+                    <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'ready'})">
+                      Prête
+                    </button>
                   } @else {
-                    <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'served'})">Marquer servie</button>
+                    <button type="button" class="btn sm" (click)="advance.emit({order: o, status: 'served'})">
+                      Marquer servie
+                    </button>
                   }
-                  <button type="button" class="btn sm danger" [class.danger-solid]="confirmingCancel() === o.id" (click)="cancel.emit(o)" [attr.aria-label]="cancelLabel(o)">
+                  <button
+                    type="button"
+                    class="btn sm danger"
+                    [class.danger-solid]="confirmingCancel() === o.id"
+                    (click)="cancel.emit(o)"
+                    [attr.aria-label]="cancelLabel(o)"
+                  >
                     {{ confirmingCancel() === o.id ? 'Confirmer ?' : 'Annuler' }}
                   </button>
                 </div>

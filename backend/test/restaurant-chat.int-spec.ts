@@ -1,9 +1,9 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
+import type {NestExpressApplication} from '@nestjs/platform-express';
 import request from 'supertest';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { type Role, type TestSession, createOrder, createTestApp, sessions } from './helpers/app.js';
+import {PrismaService} from '../src/prisma/prisma.service.js';
+import {type Role, type TestSession, createOrder, createTestApp, sessions} from './helpers/app.js';
 
 /** Signature binaire minimale d'un PNG (le serveur reconnaît le format à ses premiers octets). */
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
@@ -30,7 +30,7 @@ describe('Réglages du restaurant et chat', () => {
 
       expect(res.body.name).toBe('Brasserie du Marché');
       expect(res.body.levels.length).toBeGreaterThan(0);
-      expect(res.body.stations.map((s: { id: string }) => s.id)).toEqual(['chaud', 'froid', 'patisserie', 'bar']);
+      expect(res.body.stations.map((s: {id: string}) => s.id)).toEqual(['chaud', 'froid', 'patisserie', 'bar']);
     });
 
     it('le responsable renomme le restaurant et ajuste les seuils d’un poste', async () => {
@@ -42,12 +42,15 @@ describe('Réglages du restaurant et chat', () => {
           .send({
             name: 'Chez Alice',
             salleAnnounceDelaySec: before.salleAnnounceDelaySec,
-            stations: [{ id: 'bar', name: 'Bar', warnMinutes: 2, lateMinutes: 4 }],
+            stations: [{id: 'bar', name: 'Bar', warnMinutes: 2, lateMinutes: 4}],
           })
           .expect(200);
 
         expect(res.body.name).toBe('Chez Alice');
-        expect(res.body.stations.find((s: { id: string }) => s.id === 'bar')).toMatchObject({ warnMinutes: 2, lateMinutes: 4 });
+        expect(res.body.stations.find((s: {id: string}) => s.id === 'bar')).toMatchObject({
+          warnMinutes: 2,
+          lateMinutes: 4,
+        });
       } finally {
         await http()
           .patch('/api/restaurant')
@@ -55,7 +58,7 @@ describe('Réglages du restaurant et chat', () => {
           .send({
             name: before.name,
             salleAnnounceDelaySec: before.salleAnnounceDelaySec,
-            stations: [{ id: 'bar', name: 'Bar', warnMinutes: 3, lateMinutes: 6 }],
+            stations: [{id: 'bar', name: 'Bar', warnMinutes: 3, lateMinutes: 6}],
           })
           .expect(200);
       }
@@ -105,11 +108,11 @@ describe('Réglages du restaurant et chat', () => {
 
     it('compte les non-lus par utilisateur et les remet à zéro à la lecture', async () => {
       await prisma.chatMessage.create({
-        data: { channelId: 'restaurant-general', authorId: 'seed-waiter', content: 'Table 7 prête ?' },
+        data: {channelId: 'restaurant-general', authorId: 'seed-waiter', content: 'Table 7 prête ?'},
       });
       const unread = async () => {
         const res = await http().get('/api/chat/summary').set('Cookie', as.cook.cookie).expect(200);
-        return res.body.find((s: { channelId: string }) => s.channelId === 'restaurant-general');
+        return res.body.find((s: {channelId: string}) => s.channelId === 'restaurant-general');
       };
 
       expect((await unread()).unread).toBeGreaterThan(0);

@@ -11,7 +11,9 @@
   transform: translateX(100%);
   /* Fermé : hors de l'écran ET hors du parcours clavier / lecteur d'écran. */
   visibility: hidden;
-  transition: transform 0.2s ease, visibility 0s linear 0.2s;
+  transition:
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
   display: flex;
   flex-direction: column;
   z-index: 30;
@@ -116,12 +118,24 @@
   flex: none;
   background: var(--text-muted);
 }
-.dot[data-strategy='polling'] { background: oklch(0.6 0.13 250); }
-.dot[data-strategy='long-polling'] { background: oklch(0.63 0.12 290); }
-.dot[data-strategy='sse'] { background: oklch(0.63 0.13 150); }
-.dot[data-strategy='websocket'] { background: oklch(0.62 0.14 40); }
-.dot[data-strategy='socketio'] { background: oklch(0.63 0.13 25); }
-.dot[data-strategy='chat'] { background: var(--accent); }
+.dot[data-strategy='polling'] {
+  background: oklch(0.6 0.13 250);
+}
+.dot[data-strategy='long-polling'] {
+  background: oklch(0.63 0.12 290);
+}
+.dot[data-strategy='sse'] {
+  background: oklch(0.63 0.13 150);
+}
+.dot[data-strategy='websocket'] {
+  background: oklch(0.62 0.14 40);
+}
+.dot[data-strategy='socketio'] {
+  background: oklch(0.63 0.13 25);
+}
+.dot[data-strategy='chat'] {
+  background: var(--accent);
+}
 
 .status {
   color: var(--cancelled);

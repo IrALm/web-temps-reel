@@ -5,13 +5,7 @@ import {z} from 'zod';
  * Annulation possible avant le service. Le serveur peut revenir de `served`
  * à `ready` pendant quelques secondes (« servie » tapé par erreur).
  */
-export const orderStatusSchema = z.enum([
-  'pending',
-  'in_preparation',
-  'ready',
-  'served',
-  'cancelled',
-]);
+export const orderStatusSchema = z.enum(['pending', 'in_preparation', 'ready', 'served', 'cancelled']);
 
 export const menuItemSchema = z.object({
   name: z.string().min(1),

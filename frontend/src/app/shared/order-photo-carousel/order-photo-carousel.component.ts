@@ -37,9 +37,7 @@ export class OrderPhotoCarouselComponent {
   });
 
   protected readonly currentImage = computed(() => this.currentMenuItem()?.imageUrl ?? null);
-  protected readonly currentName = computed(
-    () => this.currentMenuItem()?.name ?? this.currentItem()?.menuItemId ?? '',
-  );
+  protected readonly currentName = computed(() => this.currentMenuItem()?.name ?? this.currentItem()?.menuItemId ?? '');
   protected readonly currentQuantity = computed(() => this.currentItem()?.quantity ?? 0);
 
   protected prev(): void {

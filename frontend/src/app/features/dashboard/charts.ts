@@ -142,7 +142,10 @@ export class LineChartComponent extends Measured {
         if (first === null) first = i;
         last = i;
       });
-      const area = s.area && first !== null && last !== null ? `${d}L${x(last).toFixed(1)},${y(0)}L${x(first).toFixed(1)},${y(0)}Z` : null;
+      const area =
+        s.area && first !== null && last !== null
+          ? `${d}L${x(last).toFixed(1)},${y(0)}L${x(first).toFixed(1)},${y(0)}Z`
+          : null;
       return {name: s.name, color: s.color, dashed: !!s.dashed, d, area};
     });
     // Point final de la première série (« où on en est maintenant »).
@@ -201,22 +204,39 @@ export class LineChartComponent extends Measured {
           (focus)="hover.set(b.i)"
           (blur)="hover.set(null)"
         >
-          <rect class="hit" [attr.x]="b.x - g.gap / 2" [attr.y]="g.top" [attr.width]="b.w + g.gap" [attr.height]="height() - g.top - g.bottom" />
-          <path class="bar" [attr.d]="b.d" [style.fill]="b.i === highlight() ? color() : muted()" [class.on]="hover() === b.i" />
+          <rect
+            class="hit"
+            [attr.x]="b.x - g.gap / 2"
+            [attr.y]="g.top"
+            [attr.width]="b.w + g.gap"
+            [attr.height]="height() - g.top - g.bottom"
+          />
+          <path
+            class="bar"
+            [attr.d]="b.d"
+            [style.fill]="b.i === highlight() ? color() : muted()"
+            [class.on]="hover() === b.i"
+          />
         </g>
         @if (b.showLabel) {
-          <text class="tick" [attr.x]="b.x + b.w / 2" [attr.y]="height() - 6" text-anchor="middle">{{ labels()[b.i] }}</text>
+          <text class="tick" [attr.x]="b.x + b.w / 2" [attr.y]="height() - 6" text-anchor="middle">
+            {{ labels()[b.i] }}
+          </text>
         }
       }
       @if (highlight() !== null && g.bars[highlight()!]; as hb) {
-        <text class="peak" [attr.x]="hb.x + hb.w / 2" [attr.y]="hb.top - 8" text-anchor="middle">{{ peakLabel() }}</text>
+        <text class="peak" [attr.x]="hb.x + hb.w / 2" [attr.y]="hb.top - 8" text-anchor="middle">
+          {{ peakLabel() }}
+        </text>
       }
     </svg>
     @if (hover() !== null) {
       @let b = g.bars[hover()!];
       <div class="tip" [style.left.px]="b.x + b.w / 2" [class.flip]="b.x > g.w * 0.65">
         <span class="tip-t">{{ labels()[hover()!] }}</span>
-        <span class="tip-r"><b>{{ format()(values()[hover()!]) }}</b> {{ unit() }}</span>
+        <span class="tip-r"
+          ><b>{{ format()(values()[hover()!]) }}</b> {{ unit() }}</span
+        >
       </div>
     }
   `,
@@ -276,7 +296,13 @@ export type DonutSegment = {name: string; value: number; color: string};
   template: `
     @let g = geo();
     <div class="donut-wrap">
-      <svg [attr.width]="size()" [attr.height]="size()" [attr.viewBox]="'0 0 ' + size() + ' ' + size()" role="img" [attr.aria-label]="label()">
+      <svg
+        [attr.width]="size()"
+        [attr.height]="size()"
+        [attr.viewBox]="'0 0 ' + size() + ' ' + size()"
+        role="img"
+        [attr.aria-label]="label()"
+      >
         @for (s of g.arcs; track s.name) {
           <path
             class="arc"
@@ -297,8 +323,12 @@ export type DonutSegment = {name: string; value: number; color: string};
           />
         }
         @let seg = shownSegment();
-        <text class="donut-v" [attr.x]="size() / 2" [attr.y]="size() / 2 + 2" text-anchor="middle">{{ seg ? seg.pct + ' %' : format()(g.total) }}</text>
-        <text class="donut-l" [attr.x]="size() / 2" [attr.y]="size() / 2 + 24" text-anchor="middle">{{ seg ? seg.name : centerLabel() }}</text>
+        <text class="donut-v" [attr.x]="size() / 2" [attr.y]="size() / 2 + 2" text-anchor="middle">
+          {{ seg ? seg.pct + ' %' : format()(g.total) }}
+        </text>
+        <text class="donut-l" [attr.x]="size() / 2" [attr.y]="size() / 2 + 24" text-anchor="middle">
+          {{ seg ? seg.name : centerLabel() }}
+        </text>
       </svg>
       <ul class="legend">
         @for (s of g.arcs; track s.name) {
@@ -368,7 +398,12 @@ export class DonutChartComponent {
   selector: 'app-heatmap',
   template: `
     @let g = geo();
-    <div class="heat" [style.grid-template-columns]="'42px repeat(' + cols().length + ', minmax(0, 1fr))'" role="table" [attr.aria-label]="label()">
+    <div
+      class="heat"
+      [style.grid-template-columns]="'42px repeat(' + cols().length + ', minmax(0, 1fr))'"
+      role="table"
+      [attr.aria-label]="label()"
+    >
       <span role="columnheader"></span>
       @for (c of cols(); track c; let ci = $index) {
         <span class="heat-h" role="columnheader">{{ ci % g.every === 0 ? c : '' }}</span>
@@ -390,16 +425,16 @@ export class DonutChartComponent {
             @if (hover()?.r === ri && hover()?.c === ci) {
               <span class="tip cell-tip">
                 <span class="tip-t">{{ r }} · {{ cols()[ci] }}</span>
-                <span class="tip-r"><b>{{ format()(v) }}</b> {{ unit() }}</span>
+                <span class="tip-r"
+                  ><b>{{ format()(v) }}</b> {{ unit() }}</span
+                >
               </span>
             }
           </span>
         }
       }
     </div>
-    <div class="heat-scale" aria-hidden="true">
-      <span>Calme</span><i></i><span>Coup de feu</span>
-    </div>
+    <div class="heat-scale" aria-hidden="true"><span>Calme</span><i></i><span>Coup de feu</span></div>
   `,
   styleUrl: './charts.css',
   host: {class: 'chart heatmap'},
@@ -417,7 +452,8 @@ export class HeatmapComponent extends Measured {
   protected readonly geo = computed(() => {
     const max = this.max();
     // Séquentiel : une seule teinte, du plus clair (calme) au plus soutenu (coup de feu).
-    const color = (v: number) => `color-mix(in oklch, var(--series-1) ${Math.round(8 + (v / max) * 92)}%, var(--surface))`;
+    const color = (v: number) =>
+      `color-mix(in oklch, var(--series-1) ${Math.round(8 + (v / max) * 92)}%, var(--surface))`;
     const every = this.width() < 520 ? 2 : 1;
     return {color, every};
   });

@@ -1,14 +1,6 @@
 import {Injectable, type MessageEvent} from '@nestjs/common';
 import {EventEmitter2} from '@nestjs/event-emitter';
-import {
-  concat,
-  defer,
-  from as rxFrom,
-  fromEvent,
-  interval,
-  merge,
-  Observable,
-} from 'rxjs';
+import {concat, defer, from as rxFrom, fromEvent, interval, merge, Observable} from 'rxjs';
 import {concatMap, map} from 'rxjs/operators';
 import {PrismaService} from '../prisma/prisma.service.js';
 
@@ -66,9 +58,7 @@ export class OrderSseService {
     const live$ = merge(
       ...ORDER_EVENT_TYPES.map((type) =>
         fromEvent(this.eventEmitter, type).pipe(
-          map((envelope: any) =>
-            this.toMessageEvent(type, envelope.eventId, envelope, envelope.createdAt),
-          ),
+          map((envelope: any) => this.toMessageEvent(type, envelope.eventId, envelope, envelope.createdAt)),
         ),
       ),
     );

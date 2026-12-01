@@ -46,8 +46,12 @@
   justify-content: center;
   box-shadow: var(--shadow-sm);
 }
-.nav.prev { left: 6px; }
-.nav.next { right: 6px; }
+.nav.prev {
+  left: 6px;
+}
+.nav.next {
+  right: 6px;
+}
 
 .caption {
   display: flex;
@@ -95,8 +99,12 @@
   width: 12px;
   height: 12px;
 }
-.opc.row .nav.prev { left: 4px; }
-.opc.row .nav.next { right: 4px; }
+.opc.row .nav.prev {
+  left: 4px;
+}
+.opc.row .nav.next {
+  right: 4px;
+}
 .opc.row .caption {
   flex: 1;
   min-width: 0;

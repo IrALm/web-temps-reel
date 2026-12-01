@@ -36,7 +36,15 @@ type Kpi = {label: string; value: string; delta: number | null; lowerIsBetter?: 
  */
 @Component({
   selector: 'app-dashboard',
-  imports: [DatePipe, AppShellComponent, ModeSelectorComponent, LineChartComponent, BarChartComponent, DonutChartComponent, HeatmapComponent],
+  imports: [
+    DatePipe,
+    AppShellComponent,
+    ModeSelectorComponent,
+    LineChartComponent,
+    BarChartComponent,
+    DonutChartComponent,
+    HeatmapComponent,
+  ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
@@ -67,14 +75,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private loadedKey = '';
   private loadSeq = 0;
 
-  protected readonly modeLabel = computed(() => REALTIME_MODES.find((m) => m.value === this.realtime.mode())?.label ?? '');
+  protected readonly modeLabel = computed(
+    () => REALTIME_MODES.find((m) => m.value === this.realtime.mode())?.label ?? '',
+  );
   protected readonly ranges = computed(() => periodRanges(this.period(), this.now()));
   /** Service du jour, reçu en temps réel. */
   private readonly live = computed(() => {
     const today = startOfDay(this.now()).getTime();
     return this.realtime.orders().filter((o) => new Date(o.createdAt).getTime() >= today);
   });
-  protected readonly stats = computed(() => computeStats(this.period(), this.ranges(), [...this.history(), ...this.live()], this.menu()));
+  protected readonly stats = computed(() =>
+    computeStats(this.period(), this.ranges(), [...this.history(), ...this.live()], this.menu()),
+  );
 
   protected readonly kpis = computed<Kpi[]>(() => {
     const {totals: t, previous: p} = this.stats();
@@ -103,7 +115,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const today = this.period() === 'today';
     return [
       {name: today ? "Aujourd'hui" : 'Cette période', values: s.current, color: 'var(--series-1)', area: true},
-      {name: today ? this.ranges().prevLabel : 'Période précédente', values: s.previous, color: 'var(--line-strong)', dashed: true},
+      {
+        name: today ? this.ranges().prevLabel : 'Période précédente',
+        values: s.previous,
+        color: 'var(--line-strong)',
+        dashed: true,
+      },
     ];
   });
 
@@ -156,8 +173,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
     const r = this.ranges();
     const t = s.totals;
     const d = delta(t.revenue, s.previous.revenue);
-    const when = this.period() === 'today' ? "Aujourd'hui" : this.period() === '7d' ? 'Sur les 7 derniers jours' : 'Sur les 30 derniers jours';
-    const trend = d === null ? '' : `, soit ${pct(d, true)} par rapport à ${r.prevLabel}${this.period() === 'today' ? ' à la même heure' : ''}`;
+    const when =
+      this.period() === 'today'
+        ? "Aujourd'hui"
+        : this.period() === '7d'
+          ? 'Sur les 7 derniers jours'
+          : 'Sur les 30 derniers jours';
+    const trend =
+      d === null
+        ? ''
+        : `, soit ${pct(d, true)} par rapport à ${r.prevLabel}${this.period() === 'today' ? ' à la même heure' : ''}`;
     const hero = t.orders
       ? `${when}, ${euros(t.revenue)} de chiffre d'affaires sur ${t.orders} commande${t.orders > 1 ? 's' : ''}${trend}.`
       : `${when}, pas encore de commande : le récit s'écrira au fil du service.`;
@@ -167,7 +192,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       const cur = lastValue(s.timeline.current);
       let hourIdx = s.timeline.current.length - 1;
       while (hourIdx >= 0 && s.timeline.current[hourIdx] === null) hourIdx--;
-      const prevSame = hourIdx >= 0 ? s.timeline.previous[hourIdx] ?? 0 : 0;
+      const prevSame = hourIdx >= 0 ? (s.timeline.previous[hourIdx] ?? 0) : 0;
       const prevTotal = lastValue(s.timeline.previous);
       rhythm =
         cur === null
@@ -184,10 +209,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     const cat = [...s.categories].sort((a, b) => b.revenue - a.revenue)[0];
     const star = s.top[0];
-    const sales = cat && star ? `${cat.name} : ${Math.round(cat.share * 100)} % du chiffre d'affaires. La star : ${star.name}, commandé ${star.qty} fois.` : '';
+    const sales =
+      cat && star
+        ? `${cat.name} : ${Math.round(cat.share * 100)} % du chiffre d'affaires. La star : ${star.name}, commandé ${star.qty} fois.`
+        : '';
 
     const p = this.pipeline();
-    const service = t.avgServiceMin === null ? '' : ` Temps moyen jusqu'au service : ${Math.round(t.avgServiceMin)} min.`;
+    const service =
+      t.avgServiceMin === null ? '' : ` Temps moyen jusqu'au service : ${Math.round(t.avgServiceMin)} min.`;
     const kitchen = p.total
       ? `En ce moment, ${p.pending + p.prep} commande${p.pending + p.prep > 1 ? 's' : ''} en cuisine et ${p.ready} prête${p.ready > 1 ? 's' : ''} au passe.${service}`
       : `La cuisine est à jour : rien en attente.${service}`;

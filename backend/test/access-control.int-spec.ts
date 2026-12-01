@@ -1,14 +1,6 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import type {NestExpressApplication} from '@nestjs/platform-express';
 import request from 'supertest';
-import {
-  type Role,
-  type TestSession,
-  MENU,
-  createOrder,
-  createTestApp,
-  resetTable,
-  sessions,
-} from './helpers/app.js';
+import {type Role, type TestSession, MENU, createOrder, createTestApp, resetTable, sessions} from './helpers/app.js';
 
 type Method = 'get' | 'post' | 'patch';
 
@@ -79,7 +71,7 @@ describe('Contrôle d’accès', () => {
       await http()
         .post('/api/orders')
         .set('Cookie', as[role].cookie)
-        .send({ tableNumber: 25, items: [{ menuItemId: MENU.salad, quantity: 1 }] })
+        .send({tableNumber: 25, items: [{menuItemId: MENU.salad, quantity: 1}]})
         .expect(status);
     });
 
@@ -92,7 +84,7 @@ describe('Contrôle d’accès', () => {
       const from = new Date(to.getTime() - 24 * 3600_000);
       await http()
         .get('/api/orders/history')
-        .query({ from: from.toISOString(), to: to.toISOString() })
+        .query({from: from.toISOString(), to: to.toISOString()})
         .set('Cookie', as[role].cookie)
         .expect(status);
     });
@@ -106,7 +98,7 @@ describe('Contrôle d’accès', () => {
       await http()
         .patch('/api/restaurant')
         .set('Cookie', as[role].cookie)
-        .send({ name: current.body.name, salleAnnounceDelaySec: current.body.salleAnnounceDelaySec })
+        .send({name: current.body.name, salleAnnounceDelaySec: current.body.salleAnnounceDelaySec})
         .expect(status);
     });
 
@@ -119,7 +111,7 @@ describe('Contrôle d’accès', () => {
       await http()
         .post('/api/tables/26/seat')
         .set('Cookie', as[role].cookie)
-        .send({ guests: 2, expectedStatus: 'free' })
+        .send({guests: 2, expectedStatus: 'free'})
         .expect(status);
     });
 
@@ -129,10 +121,7 @@ describe('Contrôle d’accès', () => {
 
     describe('transitions de commande', () => {
       const patch = (role: Role, id: string, expectedStatus: string, requestedStatus: string) =>
-        http()
-          .patch(`/api/orders/${id}/status`)
-          .set('Cookie', as[role].cookie)
-          .send({ expectedStatus, requestedStatus });
+        http().patch(`/api/orders/${id}/status`).set('Cookie', as[role].cookie).send({expectedStatus, requestedStatus});
 
       it('la cuisine prépare, le serveur ne peut pas', async () => {
         const order = await createOrder(app, as.waiter, 27);

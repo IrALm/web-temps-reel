@@ -1,10 +1,7 @@
 import {isPlatformBrowser} from '@angular/common';
 import {Injectable, PLATFORM_ID, inject, signal} from '@angular/core';
 import {io, type Socket} from 'socket.io-client';
-import {
-  orderCreatedEventSchema,
-  orderStatusUpdatedEventSchema,
-} from '@resto/shared';
+import {orderCreatedEventSchema, orderStatusUpdatedEventSchema} from '@resto/shared';
 import {API_BASE_URL, socketIoUrl, wsOrdersUrl} from '../config';
 import {AuthService} from './auth.service';
 import {NetworkMonitorService} from './network-monitor.service';
@@ -285,9 +282,7 @@ export class RealtimeOrdersService {
       // Upgrade refusé avant ouverture (401 : token d'accès expiré) : un
       // refresh puis une seule nouvelle tentative.
       if (!opened && !retried && !signal.aborted) {
-        void this.authService
-          .recoverSession()
-          .then((ok) => ok && this.startWebSocket(signal, true));
+        void this.authService.recoverSession().then((ok) => ok && this.startWebSocket(signal, true));
       }
     };
     ws.onerror = () =>
@@ -379,9 +374,7 @@ export class RealtimeOrdersService {
       const evt = updated.data;
       this.orders.update((list) =>
         list.map((o) =>
-          o.id === evt.orderId
-            ? {...o, status: evt.status, updatedAt: evt.createdAt.toISOString()}
-            : o,
+          o.id === evt.orderId ? {...o, status: evt.status, updatedAt: evt.createdAt.toISOString()} : o,
         ),
       );
       return {
@@ -395,9 +388,7 @@ export class RealtimeOrdersService {
   }
 
   private upsertOrder(order: OrderWithId): void {
-    this.orders.update((list) =>
-      list.some((o) => o.id === order.id) ? list : [order, ...list],
-    );
+    this.orders.update((list) => (list.some((o) => o.id === order.id) ? list : [order, ...list]));
   }
 
   private recordPushLatency(strategy: RealtimeMode, label: string, createdAt: Date): void {

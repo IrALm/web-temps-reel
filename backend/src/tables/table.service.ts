@@ -1,9 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-  UnprocessableEntityException,
-} from '@nestjs/common';
+import {ConflictException, Injectable, NotFoundException, UnprocessableEntityException} from '@nestjs/common';
 import type {Prisma, RestaurantTable, TableStatus} from '@prisma/client';
 import type {ReserveTable, SeatTable, TableAction} from '@resto/shared';
 import {EventLogService} from '../events/event-log.service.js';

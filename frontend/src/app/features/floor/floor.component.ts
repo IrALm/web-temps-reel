@@ -120,7 +120,13 @@ export class FloorComponent implements OnDestroy {
   );
   /** Tables dont une commande est prête au passe. */
   protected readonly readyTables = computed(
-    () => new Set(this.state.orders().filter((o) => o.status === 'ready').map((o) => o.tableNumber)),
+    () =>
+      new Set(
+        this.state
+          .orders()
+          .filter((o) => o.status === 'ready')
+          .map((o) => o.tableNumber),
+      ),
   );
   /** Résumé par niveau pour le sélecteur et la vue éclatée. */
   protected readonly levelSummaries = computed(() =>

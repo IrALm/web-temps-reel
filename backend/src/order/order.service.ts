@@ -147,11 +147,7 @@ export class OrderService {
    * premier), on lève un conflit plutôt que d'écraser silencieusement le
    * changement concurrent.
    */
-  async updateStatus(
-    orderId: string,
-    expectedStatus: OrderStatus,
-    requestedStatus: OrderStatus,
-  ) {
+  async updateStatus(orderId: string, expectedStatus: OrderStatus, requestedStatus: OrderStatus) {
     const order = await this.prisma.order.findUnique({where: {id: orderId}});
 
     if (!order) {

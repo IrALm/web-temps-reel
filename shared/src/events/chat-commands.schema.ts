@@ -13,6 +13,4 @@ export const chatMessageCreateCommandSchema = z.object({
   content: z.string().trim().min(1).max(1000),
 });
 
-export type ChatMessageCreateCommand = z.infer<
-  typeof chatMessageCreateCommandSchema
->;
+export type ChatMessageCreateCommand = z.infer<typeof chatMessageCreateCommandSchema>;

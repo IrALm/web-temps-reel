@@ -90,9 +90,14 @@ export class SettingsComponent implements OnInit {
   }
 
   protected async save(): Promise<void> {
-    const invalid = this.stations.find((s) => !(Number(s.lateMinutes) > Number(s.warnMinutes) && Number(s.warnMinutes) >= 1));
+    const invalid = this.stations.find(
+      (s) => !(Number(s.lateMinutes) > Number(s.warnMinutes) && Number(s.warnMinutes) >= 1),
+    );
     if (invalid) {
-      this.message.set({kind: 'error', text: `Poste « ${invalid.name} » : le seuil de retard doit dépasser celui d’attention.`});
+      this.message.set({
+        kind: 'error',
+        text: `Poste « ${invalid.name} » : le seuil de retard doit dépasser celui d’attention.`,
+      });
       return;
     }
     if (!this.name.trim()) {
@@ -105,7 +110,11 @@ export class SettingsComponent implements OnInit {
         name: this.name.trim(),
         logoUrl: this.logoUrl(),
         salleAnnounceDelaySec: Number(this.delay),
-        stations: this.stations.map((s) => ({...s, warnMinutes: Number(s.warnMinutes), lateMinutes: Number(s.lateMinutes)})),
+        stations: this.stations.map((s) => ({
+          ...s,
+          warnMinutes: Number(s.warnMinutes),
+          lateMinutes: Number(s.lateMinutes),
+        })),
       });
       this.message.set({kind: 'success', text: 'Réglages enregistrés.'});
     } catch (e) {

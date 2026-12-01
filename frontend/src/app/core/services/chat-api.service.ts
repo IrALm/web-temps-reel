@@ -18,9 +18,7 @@ export class ChatApiService {
   private readonly http = inject(HttpClient);
 
   history(channelId: string): Promise<ChatMessageWithId[]> {
-    return firstValueFrom(
-      this.http.get<ChatMessageWithId[]>(`${API_BASE_URL}/chat/${channelId}/messages`),
-    );
+    return firstValueFrom(this.http.get<ChatMessageWithId[]>(`${API_BASE_URL}/chat/${channelId}/messages`));
   }
 
   async summary(): Promise<ChannelSummary[]> {

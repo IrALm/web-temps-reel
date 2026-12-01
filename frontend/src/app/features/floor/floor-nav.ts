@@ -44,7 +44,13 @@ export class NavGrid {
   }
 
   blockCircle(cx: number, cz: number, radius: number): void {
-    this.forCells(cx - radius, cz - radius, cx + radius, cz + radius, (x, z) => (x - cx) ** 2 + (z - cz) ** 2 <= radius * radius);
+    this.forCells(
+      cx - radius,
+      cz - radius,
+      cx + radius,
+      cz + radius,
+      (x, z) => (x - cx) ** 2 + (z - cz) ** 2 <= radius * radius,
+    );
   }
 
   /**
@@ -128,7 +134,11 @@ export class NavGrid {
   }
 
   private point(idx: number): THREE.Vector3 {
-    return new THREE.Vector3(this.minX + ((idx % this.w) + 0.5) * this.cell, 0, this.minZ + (Math.floor(idx / this.w) + 0.5) * this.cell);
+    return new THREE.Vector3(
+      this.minX + ((idx % this.w) + 0.5) * this.cell,
+      0,
+      this.minZ + (Math.floor(idx / this.w) + 0.5) * this.cell,
+    );
   }
 
   private free(i: number, j: number): boolean {
@@ -147,7 +157,12 @@ export class NavGrid {
       const cur = queue[q];
       const ci = cur % this.w;
       const cj = Math.floor(cur / this.w);
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      for (const [di, dj] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
         const ni = ci + di;
         const nj = cj + dj;
         if (ni < 0 || nj < 0 || ni >= this.w || nj >= this.h) continue;

@@ -50,7 +50,9 @@ describe('authInterceptor', () => {
   });
 
   it('rejoue la requête à l’identique (méthode et corps)', async () => {
-    const result = firstValueFrom(http.patch('/api/orders/o1/status', {expectedStatus: 'pending', requestedStatus: 'ready'}));
+    const result = firstValueFrom(
+      http.patch('/api/orders/o1/status', {expectedStatus: 'pending', requestedStatus: 'ready'}),
+    );
 
     backend.expectOne('/api/orders/o1/status').flush(null, UNAUTHORIZED);
     await settle();

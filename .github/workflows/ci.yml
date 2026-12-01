@@ -44,6 +44,8 @@ jobs:
       # @resto/shared est consommé via son dist/, et les types Prisma sont générés.
       - run: npm run build -w shared
       - run: npx prisma generate --schema=backend/prisma/schema.prisma
+      - name: Formatage (Prettier)
+        run: npm run format:check
       - name: Lint backend (oxlint)
         run: npm run lint -w backend
       - name: Types backend

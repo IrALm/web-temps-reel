@@ -1,18 +1,18 @@
-import type { AddressInfo } from 'node:net';
-import type { INestApplication } from '@nestjs/common';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { Test } from '@nestjs/testing';
+import type {AddressInfo} from 'node:net';
+import type {INestApplication} from '@nestjs/common';
+import type {NestExpressApplication} from '@nestjs/platform-express';
+import {Test} from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from '../../src/app.module.js';
-import { configureApp } from '../../src/app.setup.js';
-import type { AuthenticatedUser } from '../../src/auth/auth.service.js';
-import { ACCESS_COOKIE, REFRESH_COOKIE, SessionService } from '../../src/auth/session.service.js';
-import { PrismaService } from '../../src/prisma/prisma.service.js';
+import {AppModule} from '../../src/app.module.js';
+import {configureApp} from '../../src/app.setup.js';
+import type {AuthenticatedUser} from '../../src/auth/auth.service.js';
+import {ACCESS_COOKIE, REFRESH_COOKIE, SessionService} from '../../src/auth/session.service.js';
+import {PrismaService} from '../../src/prisma/prisma.service.js';
 
 /** Monte l'application complète, configurée comme en production (préfixe /api, trust proxy). */
 export async function createTestApp(): Promise<NestExpressApplication> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-  const app = moduleRef.createNestApplication<NestExpressApplication>({ logger: false });
+  const moduleRef = await Test.createTestingModule({imports: [AppModule]}).compile();
+  const app = moduleRef.createNestApplication<NestExpressApplication>({logger: false});
   configureApp(app);
   await app.init();
   return app;
@@ -24,7 +24,7 @@ export async function createTestApp(): Promise<NestExpressApplication> {
  */
 export async function listen(app: INestApplication): Promise<string> {
   await app.listen(0, '127.0.0.1');
-  const { port } = app.getHttpServer().address() as AddressInfo;
+  const {port} = app.getHttpServer().address() as AddressInfo;
   return `http://127.0.0.1:${port}`;
 }
 
@@ -38,7 +38,7 @@ export type Role = keyof typeof SEED_USERS;
 export const PASSWORD = 'password123';
 
 /** Plats du seed utilisés dans les tests. */
-export const MENU = { salad: 'seed-salad', burger: 'seed-burger' } as const;
+export const MENU = {salad: 'seed-salad', burger: 'seed-burger'} as const;
 
 /**
  * Se connecte par `POST /api/auth/login` et renvoie un agent supertest qui
@@ -47,7 +47,7 @@ export const MENU = { salad: 'seed-salad', burger: 'seed-burger' } as const;
  */
 export async function loginAs(app: INestApplication, role: Role) {
   const agent = request.agent(app.getHttpServer());
-  await agent.post('/api/auth/login').send({ name: SEED_USERS[role], password: PASSWORD }).expect(200);
+  await agent.post('/api/auth/login').send({name: SEED_USERS[role], password: PASSWORD}).expect(200);
   return agent;
 }
 
@@ -65,8 +65,8 @@ export type TestSession = {
  */
 export async function sessionFor(app: INestApplication, role: Role): Promise<TestSession> {
   const user = await app.get(PrismaService).user.findFirstOrThrow({
-    where: { name: SEED_USERS[role] },
-    select: { id: true, name: true, role: true },
+    where: {name: SEED_USERS[role]},
+    select: {id: true, name: true, role: true},
   });
   const tokens = await app.get(SessionService).open(user);
   return {
@@ -93,18 +93,20 @@ export function setCookie(res: request.Response, name: string): string | undefin
 }
 
 export function cookieValue(res: request.Response, name: string): string | undefined {
-  return setCookie(res, name)?.split(';')[0].slice(name.length + 1);
+  return setCookie(res, name)
+    ?.split(';')[0]
+    .slice(name.length + 1);
 }
 
 /** Remet une table dans l'état « libre », sans commande en cours (isolation entre tests). */
 export async function resetTable(app: INestApplication, number: number): Promise<void> {
   const prisma = app.get(PrismaService);
   await prisma.order.updateMany({
-    where: { tableNumber: number, status: { in: ['pending', 'in_preparation', 'ready'] } },
-    data: { status: 'cancelled' },
+    where: {tableNumber: number, status: {in: ['pending', 'in_preparation', 'ready']}},
+    data: {status: 'cancelled'},
   });
   await prisma.restaurantTable.update({
-    where: { number },
+    where: {number},
     data: {
       status: 'free',
       guests: 0,
@@ -122,7 +124,7 @@ export async function createOrder(app: INestApplication, waiter: TestSession, ta
   const res = await request(app.getHttpServer())
     .post('/api/orders')
     .set('Cookie', waiter.cookie)
-    .send({ tableNumber, items: [{ menuItemId: MENU.burger, quantity: 1 }] })
+    .send({tableNumber, items: [{menuItemId: MENU.burger, quantity: 1}]})
     .expect(201);
-  return res.body as { id: string; status: string; tableNumber: number; waiterId: string };
+  return res.body as {id: string; status: string; tableNumber: number; waiterId: string};
 }

@@ -11,13 +11,7 @@ import {OrdersController} from './orders.controller.js';
 @Module({
   imports: [EventLogModule, AuthModule],
   controllers: [OrdersController],
-  providers: [
-    OrderService,
-    OrderUpdatesService,
-    OrderSseService,
-    OrderWsGateway,
-    OrderAuthorizationService,
-  ],
+  providers: [OrderService, OrderUpdatesService, OrderSseService, OrderWsGateway, OrderAuthorizationService],
   exports: [OrderService, OrderAuthorizationService],
 })
 export class OrderModule {}

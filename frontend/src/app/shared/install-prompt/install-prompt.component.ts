@@ -86,8 +86,9 @@ export class InstallPromptComponent {
     return false; // ordinateur : seulement si le navigateur propose l'installation (Chrome, Edge)
   });
 
-  protected readonly deviceLabel = computed(() =>
-    ({ios: 'votre iPhone ou iPad', android: 'votre téléphone Android', desktop: 'votre ordinateur'})[this.device()],
+  protected readonly deviceLabel = computed(
+    () =>
+      ({ios: 'votre iPhone ou iPad', android: 'votre téléphone Android', desktop: 'votre ordinateur'})[this.device()],
   );
 
   constructor() {

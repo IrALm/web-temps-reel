@@ -11,12 +11,23 @@
       <a href="#installer">Installer</a>
     </nav>
     <div class="nav-cta">
-      <button type="button" class="icon-btn" (click)="theme.toggle()"
-        [attr.aria-label]="theme.isDark() ? 'Passer en mode clair' : 'Passer en mode sombre'">
+      <button
+        type="button"
+        class="icon-btn"
+        (click)="theme.toggle()"
+        [attr.aria-label]="theme.isDark() ? 'Passer en mode clair' : 'Passer en mode sombre'"
+      >
         @if (theme.isDark()) {
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"
+            />
+          </svg>
         } @else {
-          <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="i" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+          </svg>
         }
       </button>
       @if (auth.user()) {
@@ -35,17 +46,20 @@
         <p class="eyebrow">La cuisine connectée</p>
         <h1>La salle, la cuisine et le service, enfin synchronisés.</h1>
         <p class="lead">
-          KitchUp relie le téléphone du serveur, l'écran de la cuisine et le plan de salle en temps réel.
-          Moins d'allers-retours, aucun ticket perdu, des plats servis chauds.
+          KitchUp relie le téléphone du serveur, l'écran de la cuisine et le plan de salle en temps réel. Moins
+          d'allers-retours, aucun ticket perdu, des plats servis chauds.
         </p>
         <div class="hero-cta">
           <a class="btn primary big" routerLink="/login">
             Voir la démo
-            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </a>
           <app-install-prompt variant="hero" />
         </div>
-        <p class="demo-note">Démo : une brasserie sur plusieurs niveaux, avec sa salle, son bar, sa terrasse et ses postes de cuisine. Comptes affichés sur la page de connexion.</p>
+        <p class="demo-note">
+          Démo : une brasserie sur plusieurs niveaux, avec sa salle, son bar, sa terrasse et ses postes de cuisine.
+          Comptes affichés sur la page de connexion.
+        </p>
       </div>
 
       <div class="hero-visual" aria-hidden="true">
@@ -58,7 +72,9 @@
           <div class="t-btn">Prête, appeler la salle</div>
         </div>
         <div class="mock phone">
-          <div class="ph-notif"><span class="dot"></span><b>Table 12 prête au passe</b><small>3 plats à servir</small></div>
+          <div class="ph-notif">
+            <span class="dot"></span><b>Table 12 prête au passe</b><small>3 plats à servir</small>
+          </div>
           <div class="ph-card">
             <b>Table 17</b><span class="pill-s">En préparation</span>
             <div class="ph-steps"><i class="on"></i><i class="on"></i><i></i><i></i></div>
@@ -73,7 +89,10 @@
          YouTube, sans cookies, ne se charge qu'au clic. -->
     <section class="section" id="video" aria-labelledby="v-title">
       <h2 id="v-title">KitchUp en action</h2>
-      <p class="section-lead">Deux minutes et demie pour suivre une commande, du téléphone du serveur à la table, en passant par la cuisine et la salle en 3D.</p>
+      <p class="section-lead">
+        Deux minutes et demie pour suivre une commande, du téléphone du serveur à la table, en passant par la cuisine et
+        la salle en 3D.
+      </p>
       <div class="video-frame">
         @if (videoPlaying()) {
           <iframe
@@ -84,16 +103,31 @@
             allowfullscreen
           ></iframe>
         } @else {
-          <button type="button" class="video-poster" (click)="videoPlaying.set(true)" aria-label="Lire la vidéo de démonstration de KitchUp (2 min 26)">
-            <img src="/video/kitchup-demo-poster.jpg" alt="" width="1280" height="720" loading="lazy" decoding="async" />
+          <button
+            type="button"
+            class="video-poster"
+            (click)="videoPlaying.set(true)"
+            aria-label="Lire la vidéo de démonstration de KitchUp (2 min 26)"
+          >
+            <img
+              src="/video/kitchup-demo-poster.jpg"
+              alt=""
+              width="1280"
+              height="720"
+              loading="lazy"
+              decoding="async"
+            />
             <span class="video-play" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>
+              <svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" /></svg>
             </span>
             <span class="video-meta" aria-hidden="true">Voir la démo · 2:26</span>
           </button>
         }
       </div>
-      <p class="video-note">Lecture via YouTube. <a href="https://youtu.be/TXPQmdtpRM4" target="_blank" rel="noopener">Ouvrir sur YouTube</a></p>
+      <p class="video-note">
+        Lecture via YouTube.
+        <a href="https://youtu.be/TXPQmdtpRM4" target="_blank" rel="noopener">Ouvrir sur YouTube</a>
+      </p>
     </section>
 
     <!-- ============================================== Rôles -->
@@ -101,7 +135,11 @@
       <h2 id="f-title">Un écran pensé pour chaque poste</h2>
       <div class="roles">
         <article class="role">
-          <span class="role-ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></span>
+          <span class="role-ico" aria-hidden="true"
+            ><svg class="i" viewBox="0 0 24 24">
+              <rect x="6" y="2" width="12" height="20" rx="2" />
+              <path d="M11 18h2" /></svg
+          ></span>
           <h3>Serveur, sur téléphone</h3>
           <ul>
             <li>Carte avec photos, ajout en un geste</li>
@@ -111,7 +149,11 @@
           </ul>
         </article>
         <article class="role">
-          <span class="role-ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+          <span class="role-ico" aria-hidden="true"
+            ><svg class="i" viewBox="0 0 24 24">
+              <rect x="2" y="4" width="20" height="13" rx="2" />
+              <path d="M8 21h8M12 17v4" /></svg
+          ></span>
           <h3>Cuisine, sur écran mural</h3>
           <ul>
             <li>Une colonne par état, lisible à deux mètres</li>
@@ -121,7 +163,11 @@
           </ul>
         </article>
         <article class="role">
-          <span class="role-ico" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg></span>
+          <span class="role-ico" aria-hidden="true"
+            ><svg class="i" viewBox="0 0 24 24">
+              <path d="m12 2 9 5v10l-9 5-9-5V7z" />
+              <path d="m3 7 9 5 9-5M12 12v10" /></svg
+          ></span>
           <h3>Salle, en 3D</h3>
           <ul>
             <li>Plan 3D du restaurant, niveau par niveau</li>
@@ -150,11 +196,17 @@
     <!-- ============================================== Tous restaurants -->
     <section class="section" aria-labelledby="r-title">
       <h2 id="r-title">Fait pour tous les restaurants</h2>
-      <p class="section-lead">Brasserie, pizzeria, bistrot sur trois étages ou café de quartier : chaque restaurant configure KitchUp à son image.</p>
+      <p class="section-lead">
+        Brasserie, pizzeria, bistrot sur trois étages ou café de quartier : chaque restaurant configure KitchUp à son
+        image.
+      </p>
       <div class="feats">
         <div class="feat">
           <div class="logo-strip" aria-hidden="true">
-            <img src="/logos/logo-cloche.png" alt="" /><img src="/logos/logo-pizza.png" alt="" /><img src="/logos/logo-tasse.png" alt="" /><img src="/logos/logo-feuille.png" alt="" />
+            <img src="/logos/logo-cloche.png" alt="" /><img src="/logos/logo-pizza.png" alt="" /><img
+              src="/logos/logo-tasse.png"
+              alt=""
+            /><img src="/logos/logo-feuille.png" alt="" />
           </div>
           <h3>Votre identité</h3>
           <p>Votre nom et votre logo partout dans l'app : choisissez parmi nos logos ou téléversez le vôtre.</p>
@@ -181,7 +233,9 @@
       <div class="install-grid">
         <div class="inst">
           <h3>Ordinateur</h3>
-          <p>Chrome ou Edge : cliquez sur l'icône d'installation dans la barre d'adresse, ou sur le bouton ci-dessous.</p>
+          <p>
+            Chrome ou Edge : cliquez sur l'icône d'installation dans la barre d'adresse, ou sur le bouton ci-dessous.
+          </p>
         </div>
         <div class="inst">
           <h3>Android</h3>
@@ -200,7 +254,10 @@
       <img src="/brand/kitchup-mark.svg" alt="" width="96" height="96" />
       <div>
         <h2 id="d-title">Essayez avec la Brasserie du Marché</h2>
-        <p>Plusieurs niveaux, une salle en 3D, des postes de cuisine et un service déjà en cours. Connectez-vous comme serveur, cuisinier ou responsable.</p>
+        <p>
+          Plusieurs niveaux, une salle en 3D, des postes de cuisine et un service déjà en cours. Connectez-vous comme
+          serveur, cuisinier ou responsable.
+        </p>
       </div>
       <a class="btn big light" routerLink="/login">Voir la démo</a>
     </section>

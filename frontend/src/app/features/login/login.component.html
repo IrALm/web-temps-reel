@@ -29,14 +29,30 @@
 
       <label class="field">
         <span>Nom</span>
-        <input type="text" name="name" placeholder="ex. Bob Waiter" [(ngModel)]="name" autocomplete="username" required
-          [attr.aria-invalid]="error() ? 'true' : null" aria-describedby="login-error" />
+        <input
+          type="text"
+          name="name"
+          placeholder="ex. Bob Waiter"
+          [(ngModel)]="name"
+          autocomplete="username"
+          required
+          [attr.aria-invalid]="error() ? 'true' : null"
+          aria-describedby="login-error"
+        />
       </label>
 
       <label class="field">
         <span>Mot de passe</span>
-        <input type="password" name="password" placeholder="••••••••" [(ngModel)]="password" autocomplete="current-password" required
-          [attr.aria-invalid]="error() ? 'true' : null" aria-describedby="login-error" />
+        <input
+          type="password"
+          name="password"
+          placeholder="••••••••"
+          [(ngModel)]="password"
+          autocomplete="current-password"
+          required
+          [attr.aria-invalid]="error() ? 'true' : null"
+          aria-describedby="login-error"
+        />
       </label>
 
       @if (roleHint) {
@@ -54,8 +70,9 @@
 
       <div class="demo">
         <b>Démo</b> : brasserie généraliste sur trois niveaux.<br />
-        Comptes : <strong>Alice Manager</strong> (responsable) · <strong>Bob Waiter</strong> ou <strong>Inès Waiter</strong> (serveur) · <strong>Chloe Cook</strong> (cuisine)
-        <br />Mot de passe : <code>password123</code>
+        Comptes : <strong>Alice Manager</strong> (responsable) · <strong>Bob Waiter</strong> ou
+        <strong>Inès Waiter</strong> (serveur) · <strong>Chloe Cook</strong> (cuisine) <br />Mot de passe :
+        <code>password123</code>
       </div>
       <app-install-prompt />
     </form>

@@ -42,9 +42,7 @@ export class AuthService {
   }
 
   async login(name: string, password: string): Promise<SessionUser> {
-    const user = await firstValueFrom(
-      this.http.post<SessionUser>(`${API_BASE_URL}/auth/login`, {name, password}),
-    );
+    const user = await firstValueFrom(this.http.post<SessionUser>(`${API_BASE_URL}/auth/login`, {name, password}));
     this.setUser(user);
     this.sessionCheck = Promise.resolve(true);
     this.startRefreshTimer();

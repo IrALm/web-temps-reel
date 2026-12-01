@@ -15,11 +15,7 @@ export const orderCreateCommandSchema = createOrderSchema
  * commande. `expectedStatus` permet au serveur de détecter qu'un autre
  * client a déjà modifié la commande entre-temps (voir OrderService).
  */
-export const orderStatusUpdateCommandSchema = z
-  .object({orderId: z.string().min(1)})
-  .merge(updateOrderStatusSchema);
+export const orderStatusUpdateCommandSchema = z.object({orderId: z.string().min(1)}).merge(updateOrderStatusSchema);
 
 export type OrderCreateCommand = z.infer<typeof orderCreateCommandSchema>;
-export type OrderStatusUpdateCommand = z.infer<
-  typeof orderStatusUpdateCommandSchema
->;
+export type OrderStatusUpdateCommand = z.infer<typeof orderStatusUpdateCommandSchema>;

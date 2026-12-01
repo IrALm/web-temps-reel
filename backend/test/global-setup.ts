@@ -1,5 +1,5 @@
-import { execSync } from 'node:child_process';
-import { resetDatabase } from './helpers/database.js';
+import {execSync} from 'node:child_process';
+import {resetDatabase} from './helpers/database.js';
 
 /**
  * Prépare la base de test une seule fois avant tous les fichiers :
@@ -16,8 +16,7 @@ export default async function setup() {
     throw new Error(`Base « ${dbName} » refusée : le nom d’une base de test doit contenir « test ».`);
   }
 
-  const run = (command: string) =>
-    execSync(command, { stdio: 'inherit', env: { ...process.env, DATABASE_URL: url } });
+  const run = (command: string) => execSync(command, {stdio: 'inherit', env: {...process.env, DATABASE_URL: url}});
 
   run('npx prisma migrate deploy');
   await resetDatabase();

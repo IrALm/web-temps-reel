@@ -39,9 +39,7 @@ export const restaurantConfigSchema = z.object({
 });
 
 /** Logo : une des propositions fournies (/logos/…) ou un fichier téléversé (/uploads/…). */
-const logoUrlSchema = z
-  .string()
-  .regex(/^\/(logos|uploads)\/[a-z0-9._-]+\.(png|jpe?g|webp)$/i, 'Logo invalide');
+const logoUrlSchema = z.string().regex(/^\/(logos|uploads)\/[a-z0-9._-]+\.(png|jpe?g|webp)$/i, 'Logo invalide');
 
 export const updateRestaurantSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),

@@ -119,7 +119,11 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     return this.realtime.orders().filter((o) => o.waiterId === me);
   });
   /** Prêtes au passe : à servir en priorité (la plus ancienne d'abord). */
-  protected readonly myReady = computed(() => this.mine().filter((o) => o.status === 'ready').sort(byOldest));
+  protected readonly myReady = computed(() =>
+    this.mine()
+      .filter((o) => o.status === 'ready')
+      .sort(byOldest),
+  );
   /** Encore en cuisine. */
   protected readonly myActive = computed(() =>
     this.mine()
@@ -141,16 +145,28 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
 
   // Cuisine : la commande la plus ancienne en premier — c'est elle qu'on prépare d'abord.
   protected readonly todo = computed(() =>
-    this.realtime.orders().filter((o) => o.status === 'pending').sort(byOldest),
+    this.realtime
+      .orders()
+      .filter((o) => o.status === 'pending')
+      .sort(byOldest),
   );
   protected readonly inProgress = computed(() =>
-    this.realtime.orders().filter((o) => o.status === 'in_preparation').sort(byOldest),
+    this.realtime
+      .orders()
+      .filter((o) => o.status === 'in_preparation')
+      .sort(byOldest),
   );
   protected readonly readyOrders = computed(() =>
-    this.realtime.orders().filter((o) => o.status === 'ready').sort(byOldest),
+    this.realtime
+      .orders()
+      .filter((o) => o.status === 'ready')
+      .sort(byOldest),
   );
   private readonly served = computed(() =>
-    this.realtime.orders().filter((o) => o.status === 'served').sort(byNewest),
+    this.realtime
+      .orders()
+      .filter((o) => o.status === 'served')
+      .sort(byNewest),
   );
   protected readonly servedShown = computed(() => this.served().slice(0, SERVED_SHOWN));
   protected readonly hiddenServed = computed(() => Math.max(0, this.served().length - SERVED_SHOWN));
@@ -181,10 +197,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
   /** Mobile : onglet affiché (prise de commande ou suivi). */
   protected readonly waiterTab = signal<'order' | 'track'>('order');
   protected readonly category = signal<string>('Tout');
-  protected readonly categories = computed(() => [
-    'Tout',
-    ...new Set(this.menu().map((m) => m.category)),
-  ]);
+  protected readonly categories = computed(() => ['Tout', ...new Set(this.menu().map((m) => m.category))]);
   protected readonly visibleMenu = computed(() =>
     this.category() === 'Tout' ? this.menu() : this.menu().filter((m) => m.category === this.category()),
   );
@@ -193,9 +206,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
     const q = this.quantities();
     return this.menu().reduce((sum, m) => sum + (q[m.id] ?? 0) * m.price, 0);
   });
-  protected readonly formItemCount = computed(() =>
-    Object.values(this.quantities()).reduce((sum, n) => sum + n, 0),
-  );
+  protected readonly formItemCount = computed(() => Object.values(this.quantities()).reduce((sum, n) => sum + n, 0));
 
   // Feuille « Précision »
   protected readonly sheetItem = signal<MenuItemWithId | null>(null);
@@ -482,9 +493,7 @@ export class OrdersBoardComponent implements OnInit, OnDestroy {
       return;
     }
     this.confirmingCancel.set(null);
-    const ok = await this.runAction(() =>
-      this.ordersApi.updateStatus(order.id, order.status, 'cancelled'),
-    );
+    const ok = await this.runAction(() => this.ordersApi.updateStatus(order.id, order.status, 'cancelled'));
     if (ok) {
       this.showNotice('success', `Commande de la table ${order.tableNumber} annulée.`);
     }

@@ -1,8 +1,8 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { orderCreatedEventSchema } from '@resto/shared';
+import type {NestExpressApplication} from '@nestjs/platform-express';
+import {orderCreatedEventSchema} from '@resto/shared';
 import request from 'supertest';
-import { PrismaService } from '../src/prisma/prisma.service.js';
-import { type Role, type TestSession, MENU, createOrder, createTestApp, sessions } from './helpers/app.js';
+import {PrismaService} from '../src/prisma/prisma.service.js';
+import {type Role, type TestSession, MENU, createOrder, createTestApp, sessions} from './helpers/app.js';
 
 describe('Commandes', () => {
   let app: NestExpressApplication;
@@ -10,7 +10,7 @@ describe('Commandes', () => {
   let as: Record<Role, TestSession>;
   const http = () => request(app.getHttpServer());
   const patch = (role: Role, id: string, expectedStatus: string, requestedStatus: string) =>
-    http().patch(`/api/orders/${id}/status`).set('Cookie', as[role].cookie).send({ expectedStatus, requestedStatus });
+    http().patch(`/api/orders/${id}/status`).set('Cookie', as[role].cookie).send({expectedStatus, requestedStatus});
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -35,19 +35,19 @@ describe('Commandes', () => {
           tableNumber: 12,
           waiterId: 'seed-manager', // ignoré
           items: [
-            { menuItemId: MENU.burger, quantity: 2, constraints: ['sans oignon'] },
-            { menuItemId: MENU.salad, quantity: 1 },
+            {menuItemId: MENU.burger, quantity: 2, constraints: ['sans oignon']},
+            {menuItemId: MENU.salad, quantity: 1},
           ],
         })
         .expect(201);
 
-      expect(res.body).toMatchObject({ tableNumber: 12, waiterId: 'seed-waiter', status: 'pending' });
-      const saved = await prisma.order.findUniqueOrThrow({ where: { id: res.body.id }, include: { items: true } });
+      expect(res.body).toMatchObject({tableNumber: 12, waiterId: 'seed-waiter', status: 'pending'});
+      const saved = await prisma.order.findUniqueOrThrow({where: {id: res.body.id}, include: {items: true}});
       expect(saved.waiterId).toBe('seed-waiter');
       expect(saved.items).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ menuItemId: MENU.burger, quantity: 2, constraints: ['sans oignon'] }),
-          expect.objectContaining({ menuItemId: MENU.salad, quantity: 1, constraints: [] }),
+          expect.objectContaining({menuItemId: MENU.burger, quantity: 2, constraints: ['sans oignon']}),
+          expect.objectContaining({menuItemId: MENU.salad, quantity: 1, constraints: []}),
         ]),
       );
     });
@@ -56,9 +56,13 @@ describe('Commandes', () => {
       const order = await createOrder(app, as.waiter, 12);
 
       const event = await prisma.event.findFirstOrThrow({
-        where: { type: 'order_created', payload: { path: ['orderId'], equals: order.id } },
+        where: {type: 'order_created', payload: {path: ['orderId'], equals: order.id}},
       });
-      const parsed = orderCreatedEventSchema.safeParse({ ...(event.payload as object), eventId: event.id, createdAt: event.createdAt });
+      const parsed = orderCreatedEventSchema.safeParse({
+        ...(event.payload as object),
+        eventId: event.id,
+        createdAt: event.createdAt,
+      });
       expect(parsed.success).toBe(true);
     });
 
@@ -68,7 +72,7 @@ describe('Commandes', () => {
       const res = await http()
         .post('/api/orders')
         .set('Cookie', as.waiter.cookie)
-        .send({ tableNumber: 12, items: [{ menuItemId: 'plat-fantome', quantity: 1 }] })
+        .send({tableNumber: 12, items: [{menuItemId: 'plat-fantome', quantity: 1}]})
         .expect(400);
 
       expect(res.body.message).toBe('Plat inconnu dans la commande');
@@ -76,9 +80,9 @@ describe('Commandes', () => {
     });
 
     it.each([
-      ['table hors limites', { tableNumber: 0, items: [{ menuItemId: MENU.salad, quantity: 1 }] }, 'tableNumber'],
-      ['aucun plat', { tableNumber: 12, items: [] }, 'items'],
-      ['quantité trop grande', { tableNumber: 12, items: [{ menuItemId: MENU.salad, quantity: 100 }] }, 'items'],
+      ['table hors limites', {tableNumber: 0, items: [{menuItemId: MENU.salad, quantity: 1}]}, 'tableNumber'],
+      ['aucun plat', {tableNumber: 12, items: []}, 'items'],
+      ['quantité trop grande', {tableNumber: 12, items: [{menuItemId: MENU.salad, quantity: 100}]}, 'items'],
     ])('valide le corps avec le schéma partagé : %s (400)', async (_name, body, field) => {
       const res = await http().post('/api/orders').set('Cookie', as.waiter.cookie).send(body).expect(400);
 
@@ -90,13 +94,13 @@ describe('Commandes', () => {
   describe('GET /api/orders', () => {
     it('renvoie le service en cours et le curseur du dernier événement', async () => {
       const order = await createOrder(app, as.waiter, 13);
-      const lastEvent = await prisma.event.aggregate({ _max: { id: true } });
+      const lastEvent = await prisma.event.aggregate({_max: {id: true}});
 
       const res = await http().get('/api/orders').set('Cookie', as.cook.cookie).expect(200);
 
       expect(Number(res.headers['x-event-cursor'])).toBe(lastEvent._max.id);
-      expect(res.body.map((o: { id: string }) => o.id)).toContain(order.id);
-      expect(res.body.find((o: { id: string }) => o.id === order.id).items).toHaveLength(1);
+      expect(res.body.map((o: {id: string}) => o.id)).toContain(order.id);
+      expect(res.body.find((o: {id: string}) => o.id === order.id).items).toHaveLength(1);
     });
   });
 
@@ -110,10 +114,10 @@ describe('Commandes', () => {
 
       expect(served.body.status).toBe('served');
       const events = await prisma.event.findMany({
-        where: { type: 'order_status_updated', payload: { path: ['orderId'], equals: order.id } },
-        orderBy: { id: 'asc' },
+        where: {type: 'order_status_updated', payload: {path: ['orderId'], equals: order.id}},
+        orderBy: {id: 'asc'},
       });
-      expect(events.map((e) => (e.payload as { status: string }).status)).toEqual(['in_preparation', 'ready', 'served']);
+      expect(events.map((e) => (e.payload as {status: string}).status)).toEqual(['in_preparation', 'ready', 'served']);
     });
 
     it('renvoie 409 si la commande a été modifiée entre-temps (concurrence optimiste)', async () => {
@@ -138,7 +142,7 @@ describe('Commandes', () => {
 
         expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
         const events = await prisma.event.count({
-          where: { type: 'order_status_updated', payload: { path: ['orderId'], equals: order.id } },
+          where: {type: 'order_status_updated', payload: {path: ['orderId'], equals: order.id}},
         });
         expect(events).toBe(1);
       }
@@ -168,7 +172,7 @@ describe('Commandes', () => {
       await patch('waiter', order.id, 'served', 'ready').expect(200);
       await patch('waiter', order.id, 'ready', 'served').expect(200);
 
-      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.useFakeTimers({toFake: ['Date']});
       vi.setSystemTime(Date.now() + 40_000);
       const late = await patch('waiter', order.id, 'served', 'ready').expect(422);
       expect(late.body.message).toContain('Trop tard pour annuler');
@@ -189,7 +193,7 @@ describe('Commandes', () => {
       http()
         .get('/api/orders/history')
         .set('Cookie', as.manager.cookie)
-        .query({ from: from.toISOString(), to: to.toISOString() });
+        .query({from: from.toISOString(), to: to.toISOString()});
 
     it('renvoie les commandes de la période, sans les précisions', async () => {
       const order = await createOrder(app, as.waiter, 17);
@@ -197,9 +201,9 @@ describe('Commandes', () => {
 
       const res = await history(new Date(now - 3600_000), new Date(now + 60_000)).expect(200);
 
-      const found = res.body.find((o: { id: string }) => o.id === order.id);
-      expect(found).toMatchObject({ tableNumber: 17, status: 'pending' });
-      expect(found.items[0]).toEqual({ menuItemId: MENU.burger, quantity: 1, constraints: [] });
+      const found = res.body.find((o: {id: string}) => o.id === order.id);
+      expect(found).toMatchObject({tableNumber: 17, status: 'pending'});
+      expect(found.items[0]).toEqual({menuItemId: MENU.burger, quantity: 1, constraints: []});
     });
 
     it('refuse une période inversée ou de plus de 70 jours', async () => {
@@ -209,7 +213,7 @@ describe('Commandes', () => {
     });
 
     it('refuse des dates illisibles', async () => {
-      await http().get('/api/orders/history').set('Cookie', as.manager.cookie).query({ from: 'hier' }).expect(400);
+      await http().get('/api/orders/history').set('Cookie', as.manager.cookie).query({from: 'hier'}).expect(400);
     });
   });
 });

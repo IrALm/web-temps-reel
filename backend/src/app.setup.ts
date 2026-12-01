@@ -1,4 +1,4 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import type {NestExpressApplication} from '@nestjs/platform-express';
 
 /**
  * Réglages de l'application partagés entre `main.ts` et les tests

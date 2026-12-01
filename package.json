@@ -6,8 +6,13 @@
     "frontend",
     "shared"
   ],
+  "scripts": {
+    "format": "prettier --write \"{backend,frontend,shared,e2e}/**/*.{ts,html,css}\"",
+    "format:check": "prettier --check \"{backend,frontend,shared,e2e}/**/*.{ts,html,css}\""
+  },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.11",
-    "jsdom": "^28.1.0"
+    "jsdom": "^28.1.0",
+    "prettier": "3.9.6"
   }
 }

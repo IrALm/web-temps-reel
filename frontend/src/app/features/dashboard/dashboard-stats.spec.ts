@@ -61,7 +61,15 @@ describe('periodRanges', () => {
 describe("computeStats · aujourd'hui", () => {
   const orders = [
     order(at(11, 4, 12, 10), 'served', [['steak', 2]], {servedAfterMin: 20}), // 30 €
-    order(at(11, 4, 12, 40), 'pending', [['tarte', 1], ['cafe', 2]], {waiterId: 'w2'}), // 13 €
+    order(
+      at(11, 4, 12, 40),
+      'pending',
+      [
+        ['tarte', 1],
+        ['cafe', 2],
+      ],
+      {waiterId: 'w2'},
+    ), // 13 €
     order(at(11, 4, 13, 5), 'cancelled', [['steak', 1]]), // exclue
     order(at(10, 28, 12, 0), 'served', [['steak', 1]]), // semaine dernière, avant 14 h 30
     order(at(10, 28, 20, 0), 'served', [['tarte', 1]]), // semaine dernière, après 14 h 30

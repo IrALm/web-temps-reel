@@ -37,9 +37,7 @@ export class OrderWsGateway implements OnModuleInit {
       this.clients.add(socket);
       socket.on('close', () => this.clients.delete(socket));
 
-      const after = Number(
-        new URL(request.url ?? '', 'http://localhost').searchParams.get('after') ?? 0,
-      );
+      const after = Number(new URL(request.url ?? '', 'http://localhost').searchParams.get('after') ?? 0);
 
       const missed = await this.prisma.event.findMany({
         where: {

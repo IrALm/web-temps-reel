@@ -10,7 +10,15 @@ import {type SortOption, SortMenuComponent} from '../../shared/sort-menu/sort-me
 
 export type ManagerSortKey = 'time' | 'table' | 'total' | 'items' | 'status' | 'waiter';
 type StatusFilter = 'all' | 'active' | 'ready' | 'served' | 'cancelled';
-type Row = {order: OrderWithId; total: number; items: number; waiter: string; photos: string[]; more: number; notes: string[]};
+type Row = {
+  order: OrderWithId;
+  total: number;
+  items: number;
+  waiter: string;
+  photos: string[];
+  more: number;
+  notes: string[];
+};
 
 const STATUS_ORDER: Record<OrderStatus, number> = {pending: 0, in_preparation: 1, ready: 2, served: 3, cancelled: 4};
 /** Recherche sans accents ni majuscules (« creme » trouve « Crème »). */
@@ -96,7 +104,9 @@ export class ManagerOrdersComponent {
     const rows = this.orders()
       .filter((o) => matches(o, this.status()))
       .map((o) => {
-        const photos = [...new Set(o.items.map((it) => menu.get(it.menuItemId)?.imageUrl).filter((u): u is string => !!u))];
+        const photos = [
+          ...new Set(o.items.map((it) => menu.get(it.menuItemId)?.imageUrl).filter((u): u is string => !!u)),
+        ];
         return {
           order: o,
           total: this.total(o),
@@ -144,7 +154,9 @@ export class ManagerOrdersComponent {
       return cmp !== 0 ? cmp * sign : b.order.createdAt.localeCompare(a.order.createdAt);
     });
   });
-  protected readonly rowsTotal = computed(() => this.rows().reduce((s, r) => s + (r.order.status === 'cancelled' ? 0 : r.total), 0));
+  protected readonly rowsTotal = computed(() =>
+    this.rows().reduce((s, r) => s + (r.order.status === 'cancelled' ? 0 : r.total), 0),
+  );
 
   /** Vue « Par table » : mêmes filtres, regroupées par numéro de table. */
   protected readonly groups = computed(() => {

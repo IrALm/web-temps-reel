@@ -85,7 +85,10 @@ export class ChatComponent implements OnInit, OnDestroy {
     // Chargement initial, puis à chaque création / changement de statut de commande.
     effect(() => {
       this.chat.orderChanges();
-      void this.ordersApi.list().then((list) => this.orders.set(list)).catch(() => {});
+      void this.ordersApi
+        .list()
+        .then((list) => this.orders.set(list))
+        .catch(() => {});
     });
     // Défile en bas à chaque nouveau message.
     effect(() => {
@@ -182,7 +185,10 @@ export class ChatComponent implements OnInit, OnDestroy {
   });
 
   async ngOnInit(): Promise<void> {
-    void this.usersApi.list().then((u) => this.users.set(u)).catch(() => {});
+    void this.usersApi
+      .list()
+      .then((u) => this.users.set(u))
+      .catch(() => {});
     // Lien direct vers une conversation (depuis la salle 3D) ; sinon, sur grand écran, le canal général.
     const wanted = this.route.snapshot.queryParamMap.get('channel');
     const wide = this.browser && window.matchMedia?.('(min-width: 861px)').matches;

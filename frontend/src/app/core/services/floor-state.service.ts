@@ -19,8 +19,7 @@ export type FloorConnection = 'connecting' | 'live' | 'reconnecting';
 
 /** Événements utiles à l'animation de la scène (déplacement des serveurs…). */
 export type FloorEvent =
-  | {kind: 'table'; table: number; action: TableAction}
-  | {kind: 'order'; table: number; status: OrderStatus};
+  {kind: 'table'; table: number; action: TableAction} | {kind: 'order'; table: number; status: OrderStatus};
 
 /**
  * État synchronisé de la salle pour le jumeau numérique : tables et commandes.

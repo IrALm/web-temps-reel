@@ -15,7 +15,12 @@ import {ORDER_STATUS_META} from '../../shared/order-status';
 type Notice = {kind: 'error' | 'success'; text: string};
 type Confirm = {title: string; message: string; label: string; run: () => Promise<void>};
 
-export const ZONE_LABELS: Partial<Record<string, string>> = {salle: 'Salle', terrasse: 'Terrasse', bar: 'Bar', banquettes: 'Banquettes'};
+export const ZONE_LABELS: Partial<Record<string, string>> = {
+  salle: 'Salle',
+  terrasse: 'Terrasse',
+  bar: 'Bar',
+  banquettes: 'Banquettes',
+};
 const STATUS_LABELS: Record<RestaurantTable['status'], string> = {
   free: 'Libre',
   occupied: 'Occupée',
@@ -81,7 +86,9 @@ export class TablePanelComponent {
   protected readonly seatSlots = computed(() => Array.from({length: this.table().capacity}, (_, i) => i));
   protected readonly isWaiter = computed(() => this.auth.user()?.role === 'waiter');
   protected readonly activeOrders = computed(
-    () => this.orders().filter((o) => o.status === 'pending' || o.status === 'in_preparation' || o.status === 'ready').length,
+    () =>
+      this.orders().filter((o) => o.status === 'pending' || o.status === 'in_preparation' || o.status === 'ready')
+        .length,
   );
   protected readonly tableTotal = computed(() =>
     this.orders()
@@ -129,7 +136,8 @@ export class TablePanelComponent {
   protected reservationDelay(date: Date | null): string {
     if (!date) return '';
     const minutes = Math.round((date.getTime() - this.now()) / 60_000);
-    if (minutes > 0) return `dans ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`}`;
+    if (minutes > 0)
+      return `dans ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`}`;
     if (minutes === 0) return 'maintenant';
     return `en retard de ${-minutes} min`;
   }
@@ -162,7 +170,8 @@ export class TablePanelComponent {
   protected seat(): Promise<void> {
     const t = this.table();
     return this.run(
-      () => this.api.seat(t.number, this.seatGuests, t.status === 'reserved' ? 'reserved' : 'free', this.groupName.trim()),
+      () =>
+        this.api.seat(t.number, this.seatGuests, t.status === 'reserved' ? 'reserved' : 'free', this.groupName.trim()),
       t.status === 'reserved'
         ? `Arrivée enregistrée : ${this.seatGuests} personnes à la table ${t.number}.`
         : `${this.seatGuests} personne${this.seatGuests > 1 ? 's' : ''} installée${this.seatGuests > 1 ? 's' : ''} à la table ${t.number}.`,

@@ -69,7 +69,14 @@ export function periodRanges(period: Period, now: Date): PeriodRanges {
 
 // ------------------------------------------------------------ Résultats
 
-export type Totals = {revenue: number; orders: number; avgTicket: number; itemsSold: number; cancelled: number; avgServiceMin: number | null};
+export type Totals = {
+  revenue: number;
+  orders: number;
+  avgTicket: number;
+  itemsSold: number;
+  cancelled: number;
+  avgServiceMin: number | null;
+};
 
 export type Stats = {
   totals: Totals;
@@ -102,7 +109,9 @@ function totals(orders: OrderWithId[], menu: MenuIndex): Totals {
   const kept = orders.filter((o) => o.status !== 'cancelled');
   const revenue = kept.reduce((s, o) => s + orderRevenue(o, menu), 0);
   const served = kept.filter((o) => o.status === 'served');
-  const serviceMs = served.map((o) => new Date(o.updatedAt).getTime() - new Date(o.createdAt).getTime()).filter((ms) => ms > 0 && ms < 3 * 3600_000);
+  const serviceMs = served
+    .map((o) => new Date(o.updatedAt).getTime() - new Date(o.createdAt).getTime())
+    .filter((ms) => ms > 0 && ms < 3 * 3600_000);
   return {
     revenue,
     orders: kept.length,
@@ -116,7 +125,12 @@ function totals(orders: OrderWithId[], menu: MenuIndex): Totals {
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 const dayLabel = (d: Date) => d.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric'}).replace('.', '');
 
-export function computeStats(period: Period, ranges: PeriodRanges, all: OrderWithId[], menuList: MenuItemWithId[]): Stats {
+export function computeStats(
+  period: Period,
+  ranges: PeriodRanges,
+  all: OrderWithId[],
+  menuList: MenuItemWithId[],
+): Stats {
   const menu: MenuIndex = new Map(menuList.map((m) => [m.id, m]));
   const current = all.filter((o) => inRange(o, ranges.current));
   const previous = all.filter((o) => inRange(o, ranges.previous));
@@ -126,15 +140,24 @@ export function computeStats(period: Period, ranges: PeriodRanges, all: OrderWit
   let timeline: Stats['timeline'];
   if (period === 'today') {
     const nowHour = ranges.current.to.getHours();
-    const prevDay = ranges.previousFullDay ? all.filter((o) => inRange(o, ranges.previousFullDay!) && o.status !== 'cancelled') : [];
+    const prevDay = ranges.previousFullDay
+      ? all.filter((o) => inRange(o, ranges.previousFullDay!) && o.status !== 'cancelled')
+      : [];
     const cumulative = (orders: OrderWithId[], until: number | null) => {
       let sum = 0;
       return OPEN_HOURS.map((h) => {
-        sum += orders.filter((o) => new Date(o.createdAt).getHours() === h || (h === 11 && new Date(o.createdAt).getHours() < 11)).reduce((s, o) => s + orderRevenue(o, menu), 0);
+        sum += orders
+          .filter((o) => new Date(o.createdAt).getHours() === h || (h === 11 && new Date(o.createdAt).getHours() < 11))
+          .reduce((s, o) => s + orderRevenue(o, menu), 0);
         return until !== null && h > until ? null : sum;
       });
     };
-    timeline = {labels: OPEN_HOURS.map((h) => `${h}h`), current: cumulative(kept, nowHour), previous: cumulative(prevDay, null), cumulative: true};
+    timeline = {
+      labels: OPEN_HOURS.map((h) => `${h}h`),
+      current: cumulative(kept, nowHour),
+      previous: cumulative(prevDay, null),
+      cumulative: true,
+    };
   } else {
     const days = period === '7d' ? 7 : 30;
     const labels: string[] = [];
@@ -157,9 +180,17 @@ export function computeStats(period: Period, ranges: PeriodRanges, all: OrderWit
   // --- Heures de pointe
   const hourly = OPEN_HOURS.map((hour) => {
     const inHour = kept.filter((o) => new Date(o.createdAt).getHours() === hour);
-    return {label: `${hour}h`, hour, orders: inHour.length, revenue: inHour.reduce((s, o) => s + orderRevenue(o, menu), 0)};
+    return {
+      label: `${hour}h`,
+      hour,
+      orders: inHour.length,
+      revenue: inHour.reduce((s, o) => s + orderRevenue(o, menu), 0),
+    };
   });
-  const peak = hourly.reduce<(typeof hourly)[number] | null>((best, h) => (!best || h.orders > best.orders ? h : best), null);
+  const peak = hourly.reduce<(typeof hourly)[number] | null>(
+    (best, h) => (!best || h.orders > best.orders ? h : best),
+    null,
+  );
 
   // --- Carte de chaleur jour × heure (moyenne par jour de semaine)
   let heat: Stats['heat'] = null;
@@ -197,13 +228,22 @@ export function computeStats(period: Period, ranges: PeriodRanges, all: OrderWit
     c.qty += e.qty;
     catMap.set(name, c);
   }
-  const catNames = [...CATEGORY_ORDER.filter((c) => catMap.has(c)), ...[...catMap.keys()].filter((c) => !CATEGORY_ORDER.includes(c))];
+  const catNames = [
+    ...CATEGORY_ORDER.filter((c) => catMap.has(c)),
+    ...[...catMap.keys()].filter((c) => !CATEGORY_ORDER.includes(c)),
+  ];
   const categories = catNames.map((name) => {
     const c = catMap.get(name)!;
     return {name, revenue: c.revenue, qty: c.qty, share: totalRevenue ? c.revenue / totalRevenue : 0};
   });
   const top = [...byItem]
-    .map(([id, e]) => ({id, name: menu.get(id)?.name ?? id, imageUrl: menu.get(id)?.imageUrl, category: menu.get(id)?.category ?? 'Autres', ...e}))
+    .map(([id, e]) => ({
+      id,
+      name: menu.get(id)?.name ?? id,
+      imageUrl: menu.get(id)?.imageUrl,
+      category: menu.get(id)?.category ?? 'Autres',
+      ...e,
+    }))
     .sort((a, b) => b.qty - a.qty || b.revenue - a.revenue)
     .slice(0, 6);
 
@@ -229,7 +269,10 @@ export function computeStats(period: Period, ranges: PeriodRanges, all: OrderWit
     previous: totals(previous, menu),
     timeline,
     hourly,
-    peakHour: peak && peak.orders > 0 ? {hour: peak.hour, orders: peak.orders, share: kept.length ? peak.orders / kept.length : 0} : null,
+    peakHour:
+      peak && peak.orders > 0
+        ? {hour: peak.hour, orders: peak.orders, share: kept.length ? peak.orders / kept.length : 0}
+        : null,
     heat,
     categories,
     top,
@@ -244,4 +287,9 @@ export function delta(current: number, previous: number): number | null {
 }
 
 export const euros = (n: number, digits = 0) =>
-  n.toLocaleString('fr-FR', {style: 'currency', currency: 'EUR', minimumFractionDigits: digits, maximumFractionDigits: digits});
+  n.toLocaleString('fr-FR', {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });

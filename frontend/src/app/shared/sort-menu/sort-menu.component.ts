@@ -1,4 +1,14 @@
-import {Component, ElementRef, HostListener, computed, inject, input, output, signal, viewChildren} from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+  viewChildren,
+} from '@angular/core';
 
 export type SortIcon = 'time' | 'money' | 'items' | 'table' | 'status' | 'person';
 export type SortOption = {value: string; label: string; icon: SortIcon; hint?: string};
@@ -119,7 +129,9 @@ const ICONS: Record<SortIcon, string> = {
       list-style: none;
       border-radius: 14px;
       background: var(--surface);
-      box-shadow: var(--shadow), 0 0 0 1px var(--line);
+      box-shadow:
+        var(--shadow),
+        0 0 0 1px var(--line);
       animation: sm-in 0.14s ease-out;
     }
     li {
@@ -198,7 +210,12 @@ export class SortMenuComponent {
     if (this.open()) {
       this.open.set(false);
     } else {
-      this.openAt(Math.max(0, this.options().findIndex((o) => o.value === this.value())));
+      this.openAt(
+        Math.max(
+          0,
+          this.options().findIndex((o) => o.value === this.value()),
+        ),
+      );
     }
   }
 
