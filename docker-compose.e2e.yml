@@ -1,0 +1,64 @@
+# Stack complète et jetable pour les tests end-to-end (Playwright).
+#   docker compose -f docker-compose.e2e.yml up -d --build --wait
+#   (cd e2e && npm test)
+#   docker compose -f docker-compose.e2e.yml down -v
+# Mêmes images que la production (Dockerfile, cibles backend et frontend) et
+# même reverse proxy (CSP, en-têtes, SSE, WebSocket). Projet Compose séparé,
+# sans container_name ni volume persistant : n'interfère jamais avec la stack
+# de développement (restaurant-*, port 80) ni avec sa base.
+name: kitchup-e2e
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: restaurant_e2e
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U e2e -d restaurant_e2e"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      target: backend
+    image: kitchup-e2e/backend:local
+    environment:
+      DATABASE_URL: postgresql://e2e:e2e@postgres:5432/restaurant_e2e
+      # Secret fixe : les sessions survivent à un redémarrage du conteneur pendant les tests.
+      JWT_SECRET: e2e-only-not-a-real-secret
+      UPLOADS_DIR: /app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Prêt quand les migrations et le seed sont passés et que l'API répond.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/restaurant >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    image: kitchup-e2e/frontend:local
+
+  proxy:
+    build:
+      context: .
+      dockerfile: proxy/Dockerfile
+    image: kitchup-e2e/proxy:local
+    ports:
+      - "127.0.0.1:8089:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started

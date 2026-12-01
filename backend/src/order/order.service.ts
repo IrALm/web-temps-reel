@@ -159,9 +159,7 @@ export class OrderService {
     }
 
     if (order.status !== expectedStatus) {
-      throw new ConflictException(
-        `La commande de la table ${order.tableNumber} a déjà été modifiée par quelqu'un d'autre : elle est maintenant « ${STATUS_LABELS[order.status]} ».`,
-      );
+      throw this.conflict(order);
     }
 
     if (!ALLOWED_TRANSITIONS[order.status].includes(requestedStatus)) {
@@ -180,10 +178,23 @@ export class OrderService {
       );
     }
 
-    const updated = await this.prisma.order.update({
-      where: {id: orderId},
+    // Écriture conditionnelle (verrou optimiste) : elle n'a lieu que si la
+    // commande est encore exactement celle lue plus haut. Deux requêtes
+    // simultanées peuvent passer toutes les vérifications ci-dessus ; une
+    // seule modifie la ligne, l'autre reçoit un 409.
+    const {count} = await this.prisma.order.updateMany({
+      where: {id: orderId, status: order.status, updatedAt: order.updatedAt},
       data: {status: requestedStatus},
     });
+    if (count === 0) {
+      const current = await this.prisma.order.findUnique({where: {id: orderId}});
+      if (!current) {
+        throw new NotFoundException("Cette commande n'existe plus");
+      }
+      throw this.conflict(current);
+    }
+
+    const updated = await this.prisma.order.findUniqueOrThrow({where: {id: orderId}});
 
     await this.eventLog.publish('order_status_updated', {
       orderId: updated.id,
@@ -192,5 +203,11 @@ export class OrderService {
     });
 
     return updated;
+  }
+
+  private conflict(order: {tableNumber: number; status: OrderStatus}): ConflictException {
+    return new ConflictException(
+      `La commande de la table ${order.tableNumber} a déjà été modifiée par quelqu'un d'autre : elle est maintenant « ${STATUS_LABELS[order.status]} ».`,
+    );
   }
 }

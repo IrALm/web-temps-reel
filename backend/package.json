@@ -15,10 +15,15 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "oxlint src/",
+    "lint": "oxlint src/ test/",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
+    "test:ci": "vitest run --coverage",
+    "test:int": "vitest run -c vitest.integration.config.ts",
+    "db:test:up": "docker compose -f ../docker-compose.test.yml up -d --wait",
+    "db:test:down": "docker compose -f ../docker-compose.test.yml down",
     "test:debug": "vitest --inspect-brk --no-file-parallelism"
   },
   "dependencies": {

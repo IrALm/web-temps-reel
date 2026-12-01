@@ -172,7 +172,10 @@
       </button>
     </footer>
     @if (activeOrders()) {
-      <p class="foot-hint">La table pourra être libérée quand ses {{ activeOrders() }} commande{{ activeOrders() > 1 ? 's seront servies ou annulées' : ' sera servie ou annulée' }}.</p>
+      <p class="foot-hint">
+        La table pourra être libérée quand
+        {{ activeOrders() > 1 ? 'ses ' + activeOrders() + ' commandes seront servies ou annulées' : 'sa commande sera servie ou annulée' }}.
+      </p>
     }
   }
   @if (!canManage()) {

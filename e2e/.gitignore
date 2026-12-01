@@ -1,0 +1,6 @@
+node_modules/
+# Sessions enregistrées par global-setup.ts (cookies valables 7 jours)
+.auth/
+test-results/
+playwright-report/
+blob-report/

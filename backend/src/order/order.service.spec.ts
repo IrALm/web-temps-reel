@@ -8,10 +8,17 @@ import {OrderService} from './order.service.js';
 
 /** Prisma et EventLogService remplacés par des doublures : on teste uniquement les règles métier. */
 function setup(order: {id: string; tableNumber: number; status: string; updatedAt?: Date} | null) {
+  // Ligne « en base » : modifiée seulement si l'écriture conditionnelle correspond.
+  let row = order ? {updatedAt: new Date(), ...order} : null;
   const prisma = {
     order: {
-      findUnique: vi.fn().mockResolvedValue(order),
-      update: vi.fn().mockImplementation(({data}) => Promise.resolve({...order, ...data})),
+      findUnique: vi.fn().mockImplementation(() => Promise.resolve(row && {...row})),
+      findUniqueOrThrow: vi.fn().mockImplementation(() => Promise.resolve({...row})),
+      updateMany: vi.fn().mockImplementation(({where, data}) => {
+        const matches = row && row.status === where.status && row.updatedAt.getTime() === where.updatedAt.getTime();
+        if (matches) row = {...row!, ...data, updatedAt: new Date()};
+        return Promise.resolve({count: matches ? 1 : 0});
+      }),
       create: vi.fn(),
     },
     menuItem: {count: vi.fn()},
@@ -43,7 +50,7 @@ describe('OrderService.updateStatus', () => {
     await expect(service.updateStatus('o1', 'pending', 'in_preparation')).rejects.toThrow(
       'table 7',
     );
-    expect(prisma.order.update).not.toHaveBeenCalled();
+    expect(prisma.order.updateMany).not.toHaveBeenCalled();
   });
 
   it('renvoie 422 pour une transition interdite', async () => {
@@ -78,13 +85,50 @@ describe('OrderService.updateStatus', () => {
     const {service, prisma} = setup({id: 'o1', tableNumber: 7, status: 'served', updatedAt: new Date(Date.now() - 60_000)});
 
     await expect(service.updateStatus('o1', 'served', 'ready')).rejects.toThrow(/Trop tard/);
-    expect(prisma.order.update).not.toHaveBeenCalled();
+    expect(prisma.order.updateMany).not.toHaveBeenCalled();
   });
 
   it('renvoie 404 pour une commande inconnue', async () => {
     const {service} = setup(null);
 
     await expect(service.updateStatus('x', 'pending', 'served')).rejects.toThrow(NotFoundException);
+  });
+
+  it('renvoie 409 si la commande change entre la lecture et l’écriture (course perdue)', async () => {
+    const {service, prisma, eventLog} = setup({id: 'o1', tableNumber: 7, status: 'pending'});
+    // Une autre requête annule la commande juste après notre lecture.
+    prisma.order.updateMany.mockResolvedValueOnce({count: 0});
+    prisma.order.findUnique
+      .mockResolvedValueOnce({id: 'o1', tableNumber: 7, status: 'pending', updatedAt: new Date()})
+      .mockResolvedValueOnce({id: 'o1', tableNumber: 7, status: 'cancelled', updatedAt: new Date()});
+
+    const attempt = service.updateStatus('o1', 'pending', 'in_preparation');
+
+    await expect(attempt).rejects.toThrow(ConflictException);
+    await expect(attempt).rejects.toThrow('« Annulée »');
+    expect(eventLog.publish).not.toHaveBeenCalled();
+  });
+
+  it('renvoie 404 si la commande disparaît entre la lecture et l’écriture', async () => {
+    const {service, prisma} = setup({id: 'o1', tableNumber: 7, status: 'pending'});
+    prisma.order.updateMany.mockResolvedValueOnce({count: 0});
+    prisma.order.findUnique
+      .mockResolvedValueOnce({id: 'o1', tableNumber: 7, status: 'pending', updatedAt: new Date()})
+      .mockResolvedValueOnce(null);
+
+    await expect(service.updateStatus('o1', 'pending', 'in_preparation')).rejects.toThrow(NotFoundException);
+  });
+
+  it('n’écrit que sur la version lue (statut et date de mise à jour)', async () => {
+    const updatedAt = new Date('2026-11-04T12:00:00Z');
+    const {service, prisma} = setup({id: 'o1', tableNumber: 7, status: 'pending', updatedAt});
+
+    await service.updateStatus('o1', 'pending', 'in_preparation');
+
+    expect(prisma.order.updateMany).toHaveBeenCalledWith({
+      where: {id: 'o1', status: 'pending', updatedAt},
+      data: {status: 'in_preparation'},
+    });
   });
 });
 

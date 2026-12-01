@@ -1,0 +1,178 @@
+# Intégration continue KitchUp.
+# Qualité statique, tests unitaires, tests d'intégration (API complète contre
+# un vrai PostgreSQL), build, puis end-to-end (Playwright sur la stack Docker).
+# Le projet video/ (Remotion) n'est jamais testé ni construit ici.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'video/**'
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'video/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+# Un nouveau push annule l'exécution précédente sur la même branche.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22 # identique aux images Docker (node:22-alpine)
+
+jobs:
+  quality:
+    name: Lint et types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # @resto/shared est consommé via son dist/, et les types Prisma sont générés.
+      - run: npm run build -w shared
+      - run: npx prisma generate --schema=backend/prisma/schema.prisma
+      - name: Lint backend (oxlint)
+        run: npm run lint -w backend
+      - name: Types backend
+        run: npm run typecheck -w backend
+      - name: Types frontend
+        run: npm run typecheck -w frontend
+
+  unit:
+    name: Tests unitaires (${{ matrix.package }})
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build -w shared
+      - if: matrix.package == 'backend'
+        run: npx prisma generate --schema=backend/prisma/schema.prisma
+      - run: npm run test:ci -w ${{ matrix.package }}
+      # Front : seuils minimaux dans angular.json (le job échoue si la couverture baisse).
+      - name: Rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.package }}
+          path: ${{ matrix.package }}/coverage
+          retention-days: 7
+          if-no-files-found: ignore
+
+  integration:
+    name: Tests d'intégration (API + PostgreSQL)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16 # même version que docker-compose.yml
+        env:
+          # Le nom doit contenir « test » : le globalSetup refuse toute autre base.
+          POSTGRES_DB: resto_test
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test -d resto_test"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://test:test@localhost:5432/resto_test
+      JWT_SECRET: ci-integration-only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build -w shared
+      - run: npx prisma generate --schema=backend/prisma/schema.prisma
+      # Migrations (migrate deploy), seed, puis les tests : voir backend/test/global-setup.ts.
+      - run: npm run test:int -w backend
+
+  build:
+    name: Build de production
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build -w shared
+      - run: npx prisma generate --schema=backend/prisma/schema.prisma
+      - name: Build backend
+        run: npm run build -w backend
+      # Le build Angular vérifie aussi les templates et les budgets de taille.
+      - name: Build frontend
+        run: npm run build -w frontend
+
+  e2e:
+    name: End-to-end (Playwright, stack Docker)
+    # Seulement si tout le reste est vert : c'est le job le plus long.
+    needs: [unit, integration, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      # Mêmes images que la production (Dockerfile) derrière le même proxy nginx.
+      - name: Construire et démarrer la stack
+        run: docker compose -f docker-compose.e2e.yml up -d --build --wait
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Installer Playwright
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Tests end-to-end
+        working-directory: e2e
+        run: npx playwright test
+      - name: Logs de la stack
+        if: failure()
+        run: docker compose -f docker-compose.e2e.yml logs --no-color > e2e/stack.log
+      - name: Rapport Playwright (traces, captures, vidéos)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+            e2e/stack.log
+          retention-days: 7
+      - name: Arrêter la stack
+        if: always()
+        run: docker compose -f docker-compose.e2e.yml down -v

@@ -26,7 +26,9 @@ RUN npx prisma generate --schema=backend/prisma/schema.prisma \
       rm -rf $d/@angular $d/@angular-devkit $d/three $d/@dimforge $d/jsdom \
              $d/typescript $d/@types $d/@rolldown $d/rolldown $d/vite $d/vitest \
              $d/@vitest $d/oxlint $d/@oxlint $d/prettier $d/@babel \
-             $d/@nestjs/cli $d/@nestjs/schematics $d/@nestjs/testing; \
+             $d/@nestjs/cli $d/@nestjs/schematics $d/@nestjs/testing \
+             $d/lightningcss $d/lightningcss-* $d/cssstyle $d/css-tree $d/mdn-data \
+             $d/tough-cookie $d/tldts $d/tldts-core $d/istanbul-lib-* $d/istanbul-reports; \
     done \
  && rm -rf frontend backend/src shared/src
 

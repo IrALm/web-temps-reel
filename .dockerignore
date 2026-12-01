@@ -23,3 +23,6 @@ docker-compose*.yml
 
 # Vidéo de démo (projet Remotion séparé)
 video
+
+# Tests end-to-end (lancés depuis l'hôte ou la CI, jamais dans une image)
+e2e
