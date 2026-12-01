@@ -93,6 +93,7 @@
             ],
             "coverageReporters": [
               "text-summary",
+              "json-summary",
               "html",
               "lcov"
             ],

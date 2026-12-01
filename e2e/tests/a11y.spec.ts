@@ -1,6 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import {type Role, expect, test} from './support';
 
+// L'analyse axe d'un écran est plus lente quand la liste des commandes est longue.
+test.describe.configure({timeout: 60_000});
+
 const KNOWN: Record<string, string[]> = {
   accueil: ['color-contrast', 'label-content-name-mismatch'],
   connexion: ['color-contrast'],

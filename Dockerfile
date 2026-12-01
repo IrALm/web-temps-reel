@@ -21,22 +21,38 @@ RUN npm run build --workspace=shared
 FROM deps AS backend-build
 COPY backend ./backend
 RUN npx prisma generate --schema=backend/prisma/schema.prisma \
- && npm run build --workspace=backend \
- && cd /app && for d in node_modules backend/node_modules; do \
-      rm -rf $d/@angular $d/@angular-devkit $d/three $d/@dimforge $d/jsdom \
-             $d/typescript $d/@types $d/@rolldown $d/rolldown $d/vite $d/vitest \
-             $d/@vitest $d/oxlint $d/@oxlint $d/prettier $d/@babel \
-             $d/@nestjs/cli $d/@nestjs/schematics $d/@nestjs/testing \
-             $d/lightningcss $d/lightningcss-* $d/cssstyle $d/css-tree $d/mdn-data \
-             $d/tough-cookie $d/tldts $d/tldts-core $d/istanbul-lib-* $d/istanbul-reports; \
-    done \
- && rm -rf frontend backend/src shared/src
+ && npm run build --workspace=backend
+
+# Dépendances de production du backend seulement (ni le frontend, ni les
+# outils de build et de test du monorepo). Le CLI Prisma, qui applique les
+# migrations au démarrage, est présent comme dépendance pair de @prisma/client.
+FROM node:22-alpine AS backend-deps
+WORKDIR /app
+RUN apk add --no-cache openssl
+COPY package.json package-lock.json ./
+COPY backend/package.json ./backend/
+COPY frontend/package.json ./frontend/
+COPY shared/package.json ./shared/
+COPY backend/scripts ./backend/scripts
+COPY backend/prisma/schema.prisma ./backend/prisma/schema.prisma
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev --workspace=backend --no-audit --no-fund --loglevel=error \
+ && npx prisma generate --schema=backend/prisma/schema.prisma \
+ && rm -rf node_modules/typescript node_modules/@types \
+ && mkdir -p backend/node_modules
 
 FROM node:22-alpine AS backend
 WORKDIR /app
 RUN apk add --no-cache openssl
 ENV NODE_ENV=production
-COPY --from=backend-build /app /app
+COPY --from=backend-deps /app/package.json ./
+COPY --from=backend-deps /app/node_modules ./node_modules
+COPY --from=backend-deps /app/backend/node_modules ./backend/node_modules
+COPY --from=deps /app/shared/package.json ./shared/
+COPY --from=deps /app/shared/dist ./shared/dist
+COPY backend/package.json ./backend/
+COPY backend/prisma ./backend/prisma
+COPY --from=backend-build /app/backend/dist ./backend/dist
 EXPOSE 3000
 # Migrations, données de démo (les deux idempotents), puis l'API.
 CMD ["sh", "-c", "cd backend && npx prisma migrate deploy && node prisma/seed.js && node dist/main"]

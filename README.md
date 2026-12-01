@@ -107,7 +107,7 @@ La couverture est mesurée à chaque exécution et la CI échoue si elle passe s
 
 ### La CI
 
-Le workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) enchaîne 5 jobs. Chacun ne démarre que si ceux dont il dépend sont verts ; les trois du milieu tournent en parallèle.
+Le workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) enchaîne 6 jobs. Chacun ne démarre que si ceux dont il dépend sont verts ; les trois du milieu tournent en parallèle. Le dernier affiche le bilan de toutes les étapes en carreaux (🟩 réussi, 🟥 échec, ⬜ non lancé), avec les tableaux de couverture, dans le résumé de l'exécution.
 
 ```mermaid
 flowchart LR
@@ -127,7 +127,9 @@ flowchart LR
     coverage[("Rapports<br/>de couverture")]
     report[("Traces, captures,<br/>vidéos, logs")]
 
-    trigger --> quality --> parallel --> e2e
+    summary["<b>6 · Bilan</b><br/>Toutes les étapes<br/>en carreaux 🟩 🟥 ⬜"]
+
+    trigger --> quality --> parallel --> e2e --> summary
     unit -.-> coverage
     integration -.-> coverage
     e2e -. "si échec" .-> report
@@ -144,6 +146,7 @@ flowchart LR
     class unit,integration tests
     class build buildStep
     class e2e final
+    class summary gate
     class coverage,report artifact
     style parallel fill:transparent,stroke:#9ca3af,stroke-dasharray:6 4
 ```

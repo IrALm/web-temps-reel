@@ -37,7 +37,7 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.spec.ts', 'src/main.ts'],
-      reporter: ['text-summary', 'text', 'html', 'lcov'],
+      reporter: ['text-summary', 'json-summary', 'text', 'html', 'lcov'],
       reportsDirectory: 'coverage/integration',
       thresholds: {lines: 95, statements: 95, functions: 95, branches: 80},
     },

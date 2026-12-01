@@ -1,6 +1,7 @@
 # Intégration continue KitchUp.
 # Qualité statique, tests unitaires, tests d'intégration (API complète contre
 # un vrai PostgreSQL), build, puis end-to-end (Playwright sur la stack Docker).
+# Un dernier job affiche le bilan sous forme de carreaux dans le résumé.
 # Le projet video/ (Remotion) n'est jamais testé ni construit ici.
 name: CI
 
@@ -31,52 +32,72 @@ env:
 
 jobs:
   quality:
-    name: Lint et types
+    name: 🧹 Lint et types
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: 📥 Récupérer le code
+        uses: actions/checkout@v7
+      - name: ⚙️ Installer Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - name: 📦 Installer les dépendances
+        run: npm ci --no-audit --no-fund
       # @resto/shared est consommé via son dist/, et les types Prisma sont générés.
-      - run: npm run build -w shared
-      - run: npx prisma generate --schema=backend/prisma/schema.prisma
-      - name: Formatage (Prettier)
+      - name: 🔗 Compiler le contrat partagé et le client Prisma
+        run: |
+          npm run build -w shared
+          npx prisma generate --schema=backend/prisma/schema.prisma
+      - name: 🎨 Formatage (Prettier)
         run: npm run format:check
-      - name: Lint backend (oxlint)
+      - name: 🔍 Lint backend (oxlint)
         run: npm run lint -w backend
-      - name: Types backend
+      - name: 🔷 Types backend
         run: npm run typecheck -w backend
-      - name: Types frontend
+      - name: 🔷 Types frontend
         run: npm run typecheck -w frontend
 
   unit:
-    name: Tests unitaires (${{ matrix.package }})
+    name: 🧪 Tests unitaires (${{ matrix.package }})
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        package: [backend, frontend]
+        include:
+          # Couverture unitaire du backend : indicative, la référence est celle de l'intégration.
+          - package: backend
+            title: ''
+            summary: ''
+          - package: frontend
+            title: '🧪 Couverture unitaire frontend'
+            summary: frontend/coverage/frontend/coverage-summary.json
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: 📥 Récupérer le code
+        uses: actions/checkout@v7
+      - name: ⚙️ Installer Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build -w shared
-      - if: matrix.package == 'backend'
-        run: npx prisma generate --schema=backend/prisma/schema.prisma
-      - run: npm run test:ci -w ${{ matrix.package }}
+      - name: 📦 Installer les dépendances
+        run: npm ci --no-audit --no-fund
+      - name: 🔗 Compiler le contrat partagé et le client Prisma
+        run: |
+          npm run build -w shared
+          npx prisma generate --schema=backend/prisma/schema.prisma
       # Front : seuils minimaux dans angular.json (le job échoue si la couverture baisse).
-      - name: Rapport de couverture
+      - name: 🧪 Lancer les tests avec couverture
+        run: npm run test:ci -w ${{ matrix.package }}
+      - name: 📊 Résumé de couverture
+        if: always() && matrix.summary != ''
+        run: node .github/scripts/coverage-summary.mjs "${{ matrix.title }}" ${{ matrix.summary }}
+      - name: 📎 Rapport de couverture
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-${{ matrix.package }}
           path: ${{ matrix.package }}/coverage
@@ -84,7 +105,7 @@ jobs:
           if-no-files-found: ignore
 
   integration:
-    name: Tests d'intégration (API + PostgreSQL)
+    name: 🐘 Tests d'intégration (API + PostgreSQL)
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -107,20 +128,29 @@ jobs:
       TEST_DATABASE_URL: postgresql://test:test@localhost:5432/resto_test
       JWT_SECRET: ci-integration-only
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: 📥 Récupérer le code
+        uses: actions/checkout@v7
+      - name: ⚙️ Installer Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build -w shared
-      - run: npx prisma generate --schema=backend/prisma/schema.prisma
+      - name: 📦 Installer les dépendances
+        run: npm ci --no-audit --no-fund
+      - name: 🔗 Compiler le contrat partagé et le client Prisma
+        run: |
+          npm run build -w shared
+          npx prisma generate --schema=backend/prisma/schema.prisma
       # Migrations (migrate deploy), seed, puis les tests : voir backend/test/global-setup.ts.
       # Couverture de référence du backend, avec seuils (vitest.integration.config.ts).
-      - run: npm run test:int:ci -w backend
-      - name: Rapport de couverture
+      - name: 🐘 Lancer les tests d'intégration avec couverture
+        run: npm run test:int:ci -w backend
+      - name: 📊 Résumé de couverture
         if: always()
-        uses: actions/upload-artifact@v4
+        run: node .github/scripts/coverage-summary.mjs "🐘 Couverture d'intégration backend" backend/coverage/integration/coverage-summary.json
+      - name: 📎 Rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-backend-integration
           path: backend/coverage/integration
@@ -128,55 +158,72 @@ jobs:
           if-no-files-found: ignore
 
   build:
-    name: Build de production
+    name: 🏗️ Build de production
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: 📥 Récupérer le code
+        uses: actions/checkout@v7
+      - name: ⚙️ Installer Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run build -w shared
-      - run: npx prisma generate --schema=backend/prisma/schema.prisma
-      - name: Build backend
+      - name: 📦 Installer les dépendances
+        run: npm ci --no-audit --no-fund
+      - name: 🔗 Compiler le contrat partagé et le client Prisma
+        run: |
+          npm run build -w shared
+          npx prisma generate --schema=backend/prisma/schema.prisma
+      - name: 🏗️ Build backend (NestJS)
         run: npm run build -w backend
       # Le build Angular vérifie aussi les templates et les budgets de taille.
-      - name: Build frontend
+      - name: 🏗️ Build frontend (Angular)
         run: npm run build -w frontend
 
   e2e:
-    name: End-to-end (Playwright, stack Docker)
+    name: 🎭 End-to-end (Playwright, stack Docker)
     # Seulement si tout le reste est vert : c'est le job le plus long.
     needs: [unit, integration, build]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - name: 📥 Récupérer le code
+        uses: actions/checkout@v7
       # Mêmes images que la production (Dockerfile) derrière le même proxy nginx.
-      - name: Construire et démarrer la stack
+      - name: 🐳 Construire et démarrer la stack
         run: docker compose -f docker-compose.e2e.yml up -d --build --wait
-      - uses: actions/setup-node@v4
+      - name: 📏 Taille des images
+        run: |
+          {
+            echo '### 🐳 Images Docker construites'
+            echo ''
+            echo '| Image | Taille |'
+            echo '|---|---:|'
+            docker images --format '| {{.Repository}} | {{.Size}} |' | grep kitchup-e2e
+            echo ''
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: ⚙️ Installer Node.js
+        uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: e2e/package-lock.json
-      - name: Installer Playwright
+      - name: 🎭 Installer Playwright et Chromium
         working-directory: e2e
         run: |
           npm ci --no-audit --no-fund
           npx playwright install --with-deps chromium
-      - name: Tests end-to-end
+      - name: 🎭 Lancer les tests end-to-end
         working-directory: e2e
         run: npx playwright test
-      - name: Logs de la stack
+      - name: 📜 Logs de la stack
         if: failure()
         run: docker compose -f docker-compose.e2e.yml logs --no-color > e2e/stack.log
-      - name: Rapport Playwright (traces, captures, vidéos)
+      - name: 📎 Rapport Playwright (traces, captures, vidéos)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-report
           path: |
@@ -184,6 +231,45 @@ jobs:
             e2e/test-results
             e2e/stack.log
           retention-days: 7
-      - name: Arrêter la stack
+      - name: 🧽 Arrêter la stack
         if: always()
         run: docker compose -f docker-compose.e2e.yml down -v
+
+  summary:
+    name: 📋 Bilan
+    if: always()
+    needs: [quality, unit, integration, build, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 📋 Tableau des étapes
+        env:
+          QUALITY: ${{ needs.quality.result }}
+          UNIT: ${{ needs.unit.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+          BUILD: ${{ needs.build.result }}
+          E2E: ${{ needs.e2e.result }}
+        run: |
+          tile() {
+            case "$1" in
+              success) echo '🟩 Réussi' ;;
+              failure) echo '🟥 Échec' ;;
+              cancelled) echo '🟧 Annulé' ;;
+              *) echo '⬜ Non lancé' ;;
+            esac
+          }
+          {
+            echo '## 📋 Bilan de la CI'
+            echo ''
+            echo '| Étape | Rôle | Résultat |'
+            echo '|---|---|---|'
+            echo "| 🧹 Lint et types | Formatage, lint, types TypeScript | $(tile "$QUALITY") |"
+            echo "| 🧪 Tests unitaires | Règles métier, services, écrans | $(tile "$UNIT") |"
+            echo "| 🐘 Tests d'intégration | API complète sur PostgreSQL, temps réel | $(tile "$INTEGRATION") |"
+            echo "| 🏗️ Build de production | NestJS et Angular | $(tile "$BUILD") |"
+            echo "| 🎭 End-to-end | Parcours réels sur la stack Docker | $(tile "$E2E") |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Le bilan échoue si une étape a échoué, pour rester rouge dans la liste des checks.
+          for r in "$QUALITY" "$UNIT" "$INTEGRATION" "$BUILD" "$E2E"; do
+            if [ "$r" = failure ] || [ "$r" = cancelled ]; then exit 1; fi
+          done
