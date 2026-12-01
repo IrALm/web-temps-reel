@@ -102,7 +102,8 @@
               "branches": 78,
               "functions": 83,
               "lines": 88
-            }
+            },
+            "runnerConfig": "vitest-base.config.ts"
           }
         }
       }
