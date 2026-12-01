@@ -670,7 +670,7 @@ flowchart LR
 ```
 
 - [docker-compose.yml](../docker-compose.yml) : 4 services. Seul `proxy` publie un port (80).
-- [docker-compose.override.yml](../docker-compose.override.yml) : chargé automatiquement en local, il ouvre en plus `5433` (Postgres), `3000` (backend) et `4200` (frontend), uniquement sur `127.0.0.1`.
+- [docker-compose.override.yml](../docker-compose.override.yml) : chargé automatiquement en local, il ouvre en plus `3000` (backend), `4200` (frontend) et Postgres sur un port libre choisi par Docker (`docker compose port postgres 5432` pour le connaître, `POSTGRES_HOST_PORT` pour le fixer), uniquement sur `127.0.0.1`.
 - [.env.example](../.env.example) : variables optionnelles (`POSTGRES_*`, `JWT_SECRET`) à copier dans un `.env` non commité.
 - [proxy/nginx.conf](../proxy/nginx.conf) : `/api/orders/stream` est servi sans buffering, avec un `proxy_read_timeout` de 24 h. `/ws/` et `/socket.io/` transmettent les en-têtes `Upgrade`. Tout le reste va au frontend. Le proxy ajoute aussi les en-têtes de sécurité ([§10.5](#105-réseau-et-en-têtes-http)).
 - *(v2)* **Un seul [Dockerfile](../Dockerfile)** à la racine, avec deux cibles (`backend`, `frontend`) utilisées par `docker-compose.yml`. Les étapes communes (`npm ci` du monorepo, compilation de `@resto/shared`) ne sont faites **qu'une fois**, puis le backend et le frontend se construisent **en parallèle**. Images **Alpine** (Node 22 et nginx), les plus légères ; le cache npm est conservé entre deux builds (`RUN --mount=type=cache`).

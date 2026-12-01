@@ -266,7 +266,8 @@ Les stacks de test ne touchent jamais la base de développement : `npm run db:te
 | Commande | Effet |
 |---|---|
 | `npm run build --workspace=frontend` | Build du frontend |
-| `docker compose up -d --build` | Ouvre aussi en local `:4200` (front), `:3000/api` (back), `:5433` (Postgres) |
+| `docker compose up -d --build` | Ouvre aussi en local `:4200` (front), `:3000/api` (back) et Postgres sur un port libre choisi par Docker |
+| `docker compose port postgres 5432` | Affiche le port de Postgres (le fixer : `POSTGRES_HOST_PORT=5433` dans `.env`) |
 
 Secrets optionnels : copier [.env.example](.env.example) en `.env`.
 

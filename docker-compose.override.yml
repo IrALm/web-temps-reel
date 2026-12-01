@@ -8,8 +8,12 @@
 # une autre machine du réseau.
 services:
   postgres:
+    # Port hôte choisi au hasard par Docker parmi les ports libres : aucun
+    # conflit possible avec un autre conteneur ou un Postgres local.
+    # Le connaître : docker compose port postgres 5432
+    # Le fixer (ex. pour backend/.env) : POSTGRES_HOST_PORT=5433 dans le .env racine.
     ports:
-      - "127.0.0.1:5433:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-}:5432"
 
   backend:
     ports:
