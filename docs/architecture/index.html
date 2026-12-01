@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KitchUp · architecture temps réel</title>
+<meta name="description" content="Schéma interactif de l'architecture de KitchUp : un seul chemin pour modifier, cinq façons d'écouter.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Palette « Ardoise », reprise de l'application. */
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f6f8;
+    --surface: #fdfeff;
+    --surface-2: #eceff2;
+    --line: #d7dbe0;
+    --edge: #8a929b;
+    --fg: #171d26;
+    --muted: #515962;
+    --accent: #005f8e;
+    --accent-soft: #d9effd;
+    --accent-ink: #004572;
+    --ok: #036639;
+    --ok-soft: #dcf3e5;
+    --warn: #b86e00;
+    --warn-soft: #fdf0d5;
+    --bad: #ac312c;
+    --bad-soft: #f9e6e4;
+    --door: #1f2937;
+    --door-fg: #ffffff;
+    --shadow: 0 1px 2px rgba(23, 29, 38, .06), 0 8px 24px rgba(23, 29, 38, .06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11151b;
+      --surface: #1d2229;
+      --surface-2: #252b33;
+      --line: #333840;
+      --edge: #6b737d;
+      --fg: #f3f5f8;
+      --muted: #abb2ba;
+      --accent: #68bbef;
+      --accent-soft: #15344a;
+      --accent-ink: #cfe9fb;
+      --ok: #6cd092;
+      --ok-soft: #173527;
+      --warn: #f3b94c;
+      --warn-soft: #3a2c10;
+      --bad: #fd7468;
+      --bad-soft: #3d1c1a;
+      --door: #e6e9ed;
+      --door-fg: #11151b;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'IBM Plex Sans', 'Segoe UI', Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 32px 24px 48px; }
+
+  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+  .eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; letter-spacing: 1.5px; color: var(--accent); margin: 0 0 6px; }
+  h1 { font-family: 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif; font-size: clamp(28px, 4vw, 44px); line-height: 1.1; margin: 0; }
+  .lead { color: var(--muted); margin: 8px 0 0; max-width: 760px; }
+  .repo { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .repo:hover { text-decoration: underline; }
+
+  /* Barre de commandes. */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 16px; }
+  .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 2px; }
+  .seg button, .btn {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--muted);
+    background: transparent; border: 0; border-radius: 9px; padding: 7px 14px; cursor: pointer;
+  }
+  .seg button:hover { color: var(--fg); }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow); }
+  .btn { border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+  .btn:hover { border-color: var(--accent); }
+  .btn:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .label { font-size: 13px; font-weight: 600; color: var(--muted); margin-right: 4px; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .stage { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); padding: 12px; }
+  svg { display: block; width: 100%; height: auto; }
+
+  /* Groupes. */
+  .group rect { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 7 5; }
+  .group text { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; letter-spacing: 1.5px; fill: var(--muted); }
+
+  /* Nœuds. */
+  .node { cursor: pointer; transition: opacity .25s; }
+  .node rect.box { stroke-width: 2; transition: stroke-width .2s, filter .2s; }
+  .node .title { font-size: 17px; font-weight: 700; }
+  .node .sub { font-size: 13.5px; }
+  .node.screen rect.box { fill: var(--surface); stroke: var(--accent); }
+  .node.screen .title { fill: var(--fg); } .node.screen .sub { fill: var(--muted); }
+  .node.door rect.box { fill: var(--door); stroke: var(--door); }
+  .node.door .title, .node.door .sub { fill: var(--door-fg); }
+  .node.step rect.box { fill: var(--surface-2); stroke: var(--edge); }
+  .node.step .title { fill: var(--fg); } .node.step .sub { fill: var(--muted); }
+  .node.key rect.box { fill: var(--accent-soft); stroke: var(--accent); }
+  .node.key .title { fill: var(--accent-ink); } .node.key .sub { fill: var(--accent-ink); opacity: .8; }
+  .node.store rect.box { fill: var(--ok-soft); stroke: var(--ok); }
+  .node.store .title, .node.store .sub { fill: var(--fg); }
+  .node .badge circle { fill: var(--accent); }
+  .node .badge text { fill: var(--surface); font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; }
+  .node:hover rect.box, .node:focus rect.box, .node.on rect.box { stroke-width: 3.5; filter: drop-shadow(0 4px 10px rgba(0, 95, 142, .25)); }
+  .node:focus { outline: none; }
+  .node.flash rect.box { animation: flash 900ms ease-out; }
+  @keyframes flash { 0% { stroke-width: 7; } 100% { stroke-width: 2; } }
+  .node.offline { opacity: .35; }
+  .node .pill { display: none; }
+  .node .pill rect { fill: var(--warn); }
+  .node .pill text { fill: var(--surface); font-size: 12px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; }
+  .node .pill.show { display: inline; }
+
+  /* Flèches. */
+  .edge { cursor: pointer; transition: opacity .25s; }
+  .edge .hit { stroke: transparent; stroke-width: 22; fill: none; }
+  .edge .line { fill: none; stroke: var(--edge); stroke-width: 2.5; marker-end: url(#arrow); transition: stroke .2s, stroke-width .2s; }
+  .edge .flow { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 2 16; stroke-linecap: round; opacity: .55; animation: flow 1.4s linear infinite; }
+  .edge.dashed .line { stroke-dasharray: 9 7; }
+  .edge.dashed .flow { stroke: var(--warn); }
+  .edge.thick .line { stroke-width: 5; }
+  .edge.thick .flow { stroke-width: 4; }
+  .edge .elabel { font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; font-weight: 600; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 6px; stroke-linejoin: round; }
+  .edge:hover .line, .edge.on .line { stroke: var(--accent); stroke-width: 4; marker-end: url(#arrow-on); }
+  .edge.thick:hover .line, .edge.thick.on .line { stroke-width: 6.5; }
+  .edge.dashed:hover .line, .edge.dashed.on .line { stroke: var(--warn); marker-end: url(#arrow-warn); }
+  .edge:hover .elabel, .edge.on .elabel { fill: var(--accent); }
+  .edge.dashed.on .elabel { fill: var(--warn); }
+  .edge.cut .line { stroke: var(--bad); stroke-dasharray: 4 8; marker-end: url(#arrow-bad); }
+  .edge.cut .flow { display: none; }
+  .edge .cutmark { display: none; }
+  .edge.cut .cutmark { display: inline; }
+  .cutmark circle { fill: var(--bad); }
+  .cutmark text { fill: #fff; font-size: 18px; font-weight: 700; }
+  @keyframes flow { to { stroke-dashoffset: -36; } }
+
+  /* Mise en avant : le reste s'efface. */
+  svg.focus .node:not(.on), svg.focus .edge:not(.on) { opacity: .22; }
+
+  /* Particules. */
+  .dot circle.core { stroke: var(--surface); stroke-width: 2; }
+  .dot text { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600; fill: var(--fg); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; }
+
+  /* Panneaux. */
+  .panels { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; margin-top: 16px; }
+  @media (max-width: 900px) { .panels { grid-template-columns: 1fr; } }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 24px; min-height: 170px; }
+  .panel h2 { font-size: 20px; margin: 4px 0 8px; line-height: 1.3; }
+  .panel p { margin: 0 0 10px; color: var(--muted); }
+  .panel p strong { color: var(--fg); }
+  .steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .steps .dots { display: flex; gap: 6px; }
+  .steps .dots button { width: 30px; height: 30px; padding: 0; border-radius: 50%; font: 600 13px 'IBM Plex Mono', monospace; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); cursor: pointer; }
+  .steps .dots button[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .hint { font-size: 14px; color: var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; font-size: 14px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .legend i { display: inline-block; width: 30px; height: 0; border-top: 3px solid var(--edge); }
+  .legend i.d { border-top-style: dashed; border-color: var(--warn); }
+  .legend i.t { border-top-width: 6px; }
+  .legend b { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+  footer { margin-top: 28px; font-size: 14px; color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .edge .flow { animation: none; opacity: 0; }
+    .node.flash rect.box { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">KITCHUP · ARCHITECTURE TEMPS RÉEL</p>
+      <h1>Un seul chemin pour modifier, cinq façons d'écouter</h1>
+      <p class="lead">Survolez ou touchez un bloc ou une flèche pour savoir à quoi il sert. Lancez un scénario pour voir une commande traverser le système, ou ce qui se passe quand le réseau coupe.</p>
+    </div>
+    <a class="repo" href="https://github.com/IrALm/web-temps-reel">Voir le code sur GitHub ↗</a>
+  </header>
+
+  <div class="toolbar">
+    <div class="seg" role="group" aria-label="Mode d'exploration">
+      <button type="button" data-mode="libre" aria-pressed="true">Explorer</button>
+      <button type="button" data-mode="trajet" aria-pressed="false">Trajet d'une commande</button>
+      <button type="button" data-mode="coupure" aria-pressed="false">Coupure réseau</button>
+    </div>
+    <div class="chips">
+      <span class="label">Transport</span>
+      <div class="seg" role="group" aria-label="Transport temps réel" id="transports"></div>
+    </div>
+    <button type="button" class="btn" id="pause" aria-pressed="false">Mettre en pause</button>
+  </div>
+
+  <div class="stage">
+    <svg id="diagram" viewBox="0 40 1400 750" role="img" aria-labelledby="svgTitle">
+      <title id="svgTitle">Schéma d'architecture de KitchUp : écrans, proxy, serveur NestJS, base PostgreSQL et transports temps réel</title>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--edge)"/></marker>
+        <marker id="arrow-on" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--accent)"/></marker>
+        <marker id="arrow-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--warn)"/></marker>
+        <marker id="arrow-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--bad)"/></marker>
+        <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+      </defs>
+      <g id="groups"></g>
+      <g id="edges"></g>
+      <g id="nodes"></g>
+      <g id="dots"></g>
+    </svg>
+  </div>
+
+  <div class="legend" aria-hidden="true">
+    <span><i></i>action ou diffusion</span>
+    <span><i class="d"></i>rattrapage depuis le journal</span>
+    <span><i class="t"></i>vers les écrans</span>
+    <span><b style="background:var(--accent)"></b>événement en direct</span>
+    <span><b style="background:var(--ok)"></b>écriture en base</span>
+    <span><b style="background:var(--warn)"></b>rattrapage</span>
+    <span><b style="background:var(--edge)"></b>question d'un écran</span>
+  </div>
+
+  <div class="panels">
+    <section class="panel" aria-live="polite">
+      <p class="eyebrow" id="narrEyebrow">EXPLORER</p>
+      <h2 id="narrTitle">Le système tourne en direct</h2>
+      <p id="narrText"></p>
+      <div class="steps" id="stepper" hidden>
+        <button type="button" class="btn" id="prev">← Précédent</button>
+        <div class="dots" id="stepDots"></div>
+        <button type="button" class="btn primary" id="next">Suivant →</button>
+        <button type="button" class="btn" id="auto">Lecture auto</button>
+      </div>
+    </section>
+    <section class="panel" aria-live="polite">
+      <p class="eyebrow" id="infoEyebrow">DÉTAIL</p>
+      <h2 id="infoTitle">Survolez un élément</h2>
+      <p id="infoText">Chaque bloc et chaque flèche a son explication : à quoi il sert, et pourquoi il est là.</p>
+    </section>
+  </div>
+
+  <footer>KitchUp · Angular, NestJS, PostgreSQL, nginx · palette « Ardoise » de l'application.</footer>
+</div>
+
+<script>
+(() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.getElementById('diagram');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- Données du schéma ----------
+  const GROUPS = [
+    {x: 20, y: 60, w: 270, h: 500, label: 'ÉCRANS · ANGULAR'},
+    {x: 550, y: 60, w: 527, h: 710, label: 'SERVEUR · NESTJS'},
+    {x: 1105, y: 60, w: 280, h: 420, label: 'POSTGRESQL'},
+  ];
+
+  const TRANSPORTS = {
+    polling: {name: 'Polling', text: "L'écran redemande toute la liste toutes les 4 secondes. Très simple et robuste, mais jusqu'à 4 secondes de retard et beaucoup de requêtes pour rien. Après une coupure, la liste suivante est de toute façon complète."},
+    longpolling: {name: 'Long polling', text: "L'écran pose une question que le serveur garde en attente jusqu'à ce qu'un événement arrive (25 secondes au plus). La réponse est quasi immédiate ; à chaque question, l'écran redonne le numéro du dernier événement reçu."},
+    sse: {name: 'SSE', text: "Un flux continu, du serveur vers l'écran. Chaque message porte son numéro : après une coupure, le navigateur se reconnecte tout seul et redonne le dernier numéro reçu. Idéal quand on ne fait qu'écouter."},
+    websocket: {name: 'WebSocket', text: "Un canal ouvert dans les deux sens. La session est vérifiée avant l'ouverture ; à la connexion, le serveur rejoue les événements manqués puis pousse le direct. La reconnexion est gérée par l'application."},
+    socketio: {name: 'Socket.IO', text: "Un canal ouvert, avec des salles par rôle (cuisine, service) et des accusés de réception. À chaque reconnexion, l'écran recharge la liste complète. Il sert aussi au chat d'équipe et à la salle 3D."},
+  };
+
+  const NODES = {
+    serveur: {x: 45, y: 110, w: 220, h: 110, cls: 'screen', title: '📱 Serveur', sub: ['prend la commande', 'et la sert'],
+      info: ['Serveur · téléphone', "Prend la commande à table : numéro de table, carte en photos, précisions. Il est prévenu dès qu'un plat est prêt (bip ou voix, vibration) et le marque servi, avec 30 secondes pour annuler une erreur."]},
+    cuisine: {x: 45, y: 250, w: 220, h: 110, cls: 'screen', title: '🍳 Cuisine', sub: ['prépare et annonce', '« prête au passe »'],
+      info: ['Cuisine · écran mural', "Quatre colonnes : à préparer, en préparation, prêtes au passe, servies. Le cuisinier fait avancer chaque ticket ; les filtres par poste et les chronos signalent les retards."]},
+    responsable: {x: 45, y: 390, w: 220, h: 110, cls: 'screen', title: '💻 Responsable', sub: ['suit et corrige,', 'salle 3D, chiffres'],
+      info: ['Responsable · ordinateur', "Voit tout le service : tableau des commandes, salle en 3D (tables, zones, étages), tableau de bord du chiffre d'affaires. Il peut agir à la place de chacun, et lui seul peut annuler une commande."]},
+    proxy: {x: 340, y: 245, w: 170, h: 130, cls: 'door', title: '🚪 Proxy nginx', sub: ['seule porte', "d'entrée"],
+      info: ['Proxy nginx', "La seule porte d'entrée (port 80). Il sert les pages Angular et transmet au serveur les appels d'API et les connexions temps réel. Tout vient de la même adresse : pas de problème de domaine croisé ni de cookie refusé."]},
+    acces: {x: 580, y: 110, w: 190, h: 120, cls: 'step', step: 1, title: '🔐 Contrôle', sub: ["d'accès : session", 'et droits du rôle'],
+      info: ["1 · Contrôle d'accès", "Chaque requête est rattachée à une session, portée par un cookie sécurisé. Le serveur vérifie ensuite que le rôle autorise l'action : un serveur ne peut pas annuler, une cuisine ne peut pas créer de commande."]},
+    metier: {x: 850, y: 110, w: 200, h: 120, cls: 'step', step: 2, title: '⚖️ Règles métier', sub: ['étapes autorisées,', 'conflits entre postes'],
+      info: ['2 · Règles métier', "Le cœur du projet. Une commande suit l'ordre à préparer, en préparation, prête, servie ; une commande annulée ne repart plus. Si deux postes agissent en même temps sur la même commande, seul le premier passe : l'autre est refusé et son écran se recale."]},
+    publication: {x: 850, y: 330, w: 200, h: 120, cls: 'key', step: 3, title: '📣 Publication', sub: ['chaque changement', 'devient un événement'],
+      info: ['3 · Publication', "Le passage obligé : chaque changement validé devient un événement, avec son type et son contenu. Il est d'abord écrit dans le journal, puis diffusé sur le bus. Les services métier ne font jamais l'un sans l'autre."]},
+    bus: {x: 850, y: 565, w: 200, h: 110, cls: 'key', title: '⚡ Bus en mémoire', sub: ['prévient les', 'transports à l\'instant'],
+      info: ['Bus en mémoire', "Un bus d'événements à l'intérieur du serveur NestJS. Il prévient à l'instant tous les transports abonnés, sans qu'ils aient à interroger la base. Il découple le métier du réseau : les règles ne savent pas qui écoute."]},
+    transports: {x: 580, y: 555, w: 190, h: 130, cls: 'step', step: 4, title: '📡 Transports', sub: ['aucune règle métier', 'mode : WebSocket'],
+      info: null},
+    donnees: {x: 1135, y: 110, w: 225, h: 120, cls: 'store', title: '🗂️ Données', sub: ['commandes, tables,', 'carte, équipe'],
+      info: ['Données', "Les données du restaurant : commandes et leurs plats, tables, carte, postes de cuisine, équipe et sessions. La commande y est enregistrée avant que quiconque soit prévenu."]},
+    journal: {x: 1135, y: 330, w: 225, h: 120, cls: 'key', title: "📜 Journal", sub: ["d'événements numérotés,", 'jamais modifiés'],
+      info: ["Journal d'événements", "Une table où chaque événement est ajouté avec un numéro qui ne fait qu'augmenter, et n'est jamais modifié. Ce numéro sert de curseur commun aux cinq transports : un écran qui revient donne son dernier numéro et reçoit la suite, dans l'ordre. Sans lui, un message diffusé pendant une coupure serait perdu."]},
+  };
+
+  const EDGES = {
+    e1: {from: 'serveur', to: 'proxy', d: 'M265 165 C 305 165, 300 292, 340 296',
+      info: ['Action', "Toute action (créer, faire avancer, servir, annuler, installer une table, écrire dans le chat) part en requête HTTP classique."]},
+    e2: {from: 'cuisine', to: 'proxy', d: 'M265 310 H 340', label: 'action', lx: 302, ly: 302,
+      info: ['Action', "Toute action (créer, faire avancer, servir, annuler, installer une table, écrire dans le chat) part en requête HTTP classique."]},
+    e3: {from: 'responsable', to: 'proxy', d: 'M265 445 C 305 445, 300 328, 340 324',
+      info: ['Action', "Toute action (créer, faire avancer, servir, annuler, installer une table, écrire dans le chat) part en requête HTTP classique."]},
+    e4: {from: 'proxy', to: 'acces', d: 'M510 310 C 545 310, 545 170, 580 170', label: 'transmet', lx: 552, ly: 262, anchor: 'start',
+      info: ['Transmission', "Le proxy transmet l'appel d'API au serveur NestJS, sur le même domaine que les pages."]},
+    e5: {from: 'acces', to: 'metier', d: 'M770 170 H 850', label: 'autorisé', lx: 810, ly: 158,
+      info: ['Autorisé', "Personne reconnue, rôle autorisé : la demande passe aux règles métier. Sinon, elle s'arrête là."]},
+    e6: {from: 'metier', to: 'donnees', d: 'M1050 170 H 1135', label: 'enregistre', lx: 1092, ly: 158,
+      info: ['Enregistrement', "La modification validée est enregistrée en base."]},
+    e7: {from: 'metier', to: 'publication', d: 'M950 230 V 330', label: 'publie', lx: 960, ly: 285, anchor: 'start',
+      info: ['Publication', "Une fois validé et enregistré, le changement est publié sous forme d'événement."]},
+    e8: {from: 'publication', to: 'journal', d: 'M1050 390 H 1135', label: 'écrit', lx: 1092, ly: 378,
+      info: ['Écriture au journal', "L'événement est écrit dans le journal et reçoit son numéro, qui servira de curseur."]},
+    e9: {from: 'publication', to: 'bus', d: 'M950 450 V 565', label: 'diffuse', lx: 960, ly: 512, anchor: 'start',
+      info: ['Diffusion', "Le même événement, avec son numéro, part sur le bus en mémoire."]},
+    e10: {from: 'bus', to: 'transports', d: 'M850 620 H 770', label: 'en direct', lx: 810, ly: 606,
+      info: ['En direct', "Les transports abonnés au bus reçoivent l'événement à l'instant, sans lire la base."]},
+    e11: {from: 'journal', to: 'transports', d: 'M1247 450 V 735 H 675 V 685', cls: 'dashed', label: 'rattrapage après coupure', lx: 965, ly: 724,
+      info: ['Rattrapage', "Quand un écran revient, il donne le numéro du dernier événement reçu. Les transports relisent dans le journal tout ce qui suit, dans l'ordre."]},
+    e12: {from: 'transports', to: 'ecrans', d: 'M580 620 H 155 V 564', cls: 'thick', label: 'mise à jour, sans recharger', lx: 368, ly: 606,
+      info: ['Vers les écrans', "L'événement arrive sur les écrans connectés. Chacun le vérifie contre le contrat partagé (Zod), puis l'applique à sa liste : une commande déjà connue est mise à jour, jamais dupliquée."]},
+  };
+  const SCREENS = ['serveur', 'cuisine', 'responsable'];
+
+  // ---------- Rendu ----------
+  const el = (tag, attrs = {}, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const txt = (parent, attrs, content) => { const t = el('text', attrs, parent); t.textContent = content; return t; };
+
+  const gGroups = document.getElementById('groups');
+  GROUPS.forEach(g => {
+    const grp = el('g', {class: 'group'}, gGroups);
+    el('rect', {x: g.x, y: g.y, width: g.w, height: g.h, rx: 18}, grp);
+    txt(grp, {x: g.x + 18, y: g.y + 28}, g.label);
+  });
+
+  const gEdges = document.getElementById('edges');
+  for (const [id, e] of Object.entries(EDGES)) {
+    const g = el('g', {class: 'edge ' + (e.cls || ''), tabindex: 0, 'data-id': id, role: 'button', 'aria-label': e.info[0]}, gEdges);
+    el('path', {class: 'hit', d: e.d}, g);
+    e.path = el('path', {class: 'line', d: e.d}, g);
+    el('path', {class: 'flow', d: e.d}, g);
+    if (e.label) txt(g, {class: 'elabel', x: e.lx, y: e.ly, 'text-anchor': e.anchor || 'middle'}, e.label);
+    if (id === 'e12') {
+      const m = el('g', {class: 'cutmark'}, g);
+      el('circle', {cx: 300, cy: 620, r: 15}, m);
+      txt(m, {x: 300, y: 626, 'text-anchor': 'middle'}, '✕');
+    }
+    e.g = g;
+  }
+
+  const gNodes = document.getElementById('nodes');
+  for (const [id, n] of Object.entries(NODES)) {
+    const g = el('g', {class: 'node ' + n.cls, tabindex: 0, 'data-id': id, role: 'button', 'aria-label': n.info ? n.info[0] : 'Transports'}, gNodes);
+    el('rect', {class: 'box', x: n.x, y: n.y, width: n.w, height: n.h, rx: 14}, g);
+    txt(g, {class: 'title', x: n.x + 18, y: n.y + 40}, n.title);
+    n.subEls = n.sub.map((s, i) => txt(g, {class: 'sub', x: n.x + 18, y: n.y + 66 + i * 20}, s));
+    if (n.step) {
+      const b = el('g', {class: 'badge'}, g);
+      el('circle', {cx: n.x + n.w - 22, cy: n.y + 22, r: 13}, b);
+      txt(b, {x: n.x + n.w - 22, y: n.y + 26.5, 'text-anchor': 'middle'}, n.step);
+    }
+    if (id === 'transports' || SCREENS.includes(id)) {
+      const p = el('g', {class: 'pill'}, g);
+      el('rect', {x: n.x + n.w - 96, y: n.y + n.h - 30, width: 84, height: 22, rx: 11}, p);
+      n.pillText = txt(p, {x: n.x + n.w - 54, y: n.y + n.h - 14.5, 'text-anchor': 'middle'}, '');
+      n.pill = p;
+    }
+    n.g = g;
+  }
+
+  const setPill = (id, text) => {
+    const n = NODES[id];
+    if (!n.pill) return;
+    n.pill.classList.toggle('show', !!text);
+    n.pillText.textContent = text || '';
+  };
+
+  // ---------- Panneaux ----------
+  const $ = id => document.getElementById(id);
+  let transport = 'websocket';
+
+  function showInfo(kind, id) {
+    let eyebrow, title, text;
+    if (kind === 'node') {
+      if (id === 'transports') {
+        eyebrow = '4 · TRANSPORTS · ' + TRANSPORTS[transport].name.toUpperCase();
+        title = 'Transports';
+        text = "Ils acheminent les événements jusqu'aux écrans et ne contiennent aucune règle métier : le bus pour le direct, le journal pour le rattrapage. " + TRANSPORTS[transport].text;
+      } else {
+        eyebrow = 'BLOC';
+        [title, text] = NODES[id].info;
+      }
+    } else {
+      eyebrow = 'FLÈCHE';
+      [title, text] = EDGES[id].info;
+    }
+    $('infoEyebrow').textContent = eyebrow;
+    $('infoTitle').textContent = title;
+    $('infoText').textContent = text;
+  }
+
+  function narrate(eyebrow, title, html) {
+    $('narrEyebrow').textContent = eyebrow;
+    $('narrTitle').textContent = title;
+    $('narrText').innerHTML = html;
+  }
+
+  // ---------- Mise en avant ----------
+  function highlight(nodes = [], edges = []) {
+    clearHighlight();
+    if (!nodes.length && !edges.length) return;
+    svg.classList.add('focus');
+    nodes.forEach(id => NODES[id] && NODES[id].g.classList.add('on'));
+    edges.forEach(id => EDGES[id].g.classList.add('on'));
+  }
+  function clearHighlight() {
+    svg.classList.remove('focus');
+    svg.querySelectorAll('.on').forEach(n => n.classList.remove('on'));
+  }
+  const nodesOfEdge = id => [EDGES[id].from, EDGES[id].to].flatMap(n => (n === 'ecrans' ? SCREENS : [n]));
+  function neighbourhood(nodeId) {
+    const edges = Object.keys(EDGES).filter(e => EDGES[e].from === nodeId || EDGES[e].to === nodeId || (EDGES[e].to === 'ecrans' && SCREENS.includes(nodeId)));
+    const nodes = new Set([nodeId]);
+    edges.forEach(e => nodesOfEdge(e).forEach(n => nodes.add(n)));
+    return [[...nodes], edges];
+  }
+  function flash(id) {
+    const g = NODES[id].g;
+    g.classList.remove('flash');
+    void g.getBoundingClientRect();
+    g.classList.add('flash');
+  }
+
+  let pinned = null; // [nodes, edges] mis en avant par le scénario en cours
+  const restore = () => (pinned ? highlight(...pinned) : clearHighlight());
+  const pin = (nodes, edges) => { pinned = [nodes, edges]; highlight(nodes, edges); };
+
+  function bindHover(g, kind, id) {
+    const enter = () => {
+      showInfo(kind, id);
+      if (mode === 'libre') {
+        if (kind === 'node') highlight(...neighbourhood(id));
+        else highlight(nodesOfEdge(id), [id]);
+      }
+    };
+    const leave = () => { if (mode === 'libre') restore(); };
+    g.addEventListener('mouseenter', enter);
+    g.addEventListener('focus', enter);
+    g.addEventListener('mouseleave', leave);
+    g.addEventListener('blur', leave);
+    g.addEventListener('click', enter);
+  }
+  for (const id in NODES) bindHover(NODES[id].g, 'node', id);
+  for (const id in EDGES) bindHover(EDGES[id].g, 'edge', id);
+
+  // ---------- Particules ----------
+  const gDots = document.getElementById('dots');
+  const COLORS = {live: 'var(--accent)', db: 'var(--ok)', warn: 'var(--warn)', ask: 'var(--edge)', bad: 'var(--bad)'};
+  let gen = 0; // chaque changement de mode invalide les animations en cours
+  let paused = false;
+
+  function travel(edgeId, {color = 'live', label = '', reverse = false, duration = 900, myGen = gen} = {}) {
+    return new Promise(resolve => {
+      if (myGen !== gen) return resolve(false);
+      const path = EDGES[edgeId].path;
+      const len = path.getTotalLength();
+      const g = el('g', {class: 'dot'}, gDots);
+      el('circle', {r: 11, fill: COLORS[color], opacity: .35, filter: 'url(#glow)'}, g);
+      el('circle', {class: 'core', r: 7, fill: COLORS[color]}, g);
+      const t = label ? txt(g, {x: 0, y: -14, 'text-anchor': 'middle'}, label) : null;
+      const total = reduceMotion ? Math.min(duration, 250) : duration;
+      let start = null, elapsedBefore = 0;
+      const step = now => {
+        if (myGen !== gen) { g.remove(); return resolve(false); }
+        if (paused) { start = null; elapsedBefore = elapsedSoFar; return requestAnimationFrame(step); }
+        if (start === null) start = now;
+        elapsedSoFar = elapsedBefore + (now - start);
+        const k = Math.min(elapsedSoFar / total, 1);
+        const e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        const p = path.getPointAtLength((reverse ? 1 - e : e) * len);
+        g.setAttribute('transform', `translate(${p.x} ${p.y})`);
+        if (k < 1) requestAnimationFrame(step);
+        else { g.remove(); resolve(true); }
+      };
+      let elapsedSoFar = 0;
+      requestAnimationFrame(step);
+      if (t) t.textContent = label;
+    });
+  }
+  const wait = (ms, myGen = gen) => new Promise(resolve => {
+    let left = reduceMotion ? Math.min(ms, 300) : ms;
+    let last = performance.now();
+    const tick = now => {
+      if (myGen !== gen) return resolve(false);
+      if (!paused) left -= now - last;
+      last = now;
+      if (left <= 0) resolve(true); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const all = ps => Promise.all(ps).then(r => r.every(Boolean));
+
+  // ---------- Mode libre : le système tourne ----------
+  let eventNo = 41;
+  let queued = 0;      // événements en attente pour le polling
+  let waiting = false; // une question de long polling attend une réponse
+  let pending = [];    // événements arrivés pendant qu'aucune question n'attend
+
+  function ambient() {
+    const my = gen;
+    resetTransportState();
+    // Un changement de commande toutes les 3,2 s environ.
+    (async function events() {
+      await wait(600, my);
+      while (my === gen) {
+        const n = ++eventNo;
+        if (!(await travel('e7', {label: '#' + n, duration: 700, myGen: my}))) return;
+        const [okJournal] = await Promise.all([
+          travel('e8', {color: 'db', label: '#' + n, duration: 650, myGen: my}),
+          travel('e9', {label: '#' + n, duration: 650, myGen: my}).then(ok => ok && travel('e10', {label: '#' + n, duration: 450, myGen: my})).then(ok => ok && arrive(n, my)),
+        ]);
+        if (!okJournal) return;
+        if (!(await wait(3200, my))) return;
+      }
+    })();
+    if (transport === 'polling') (async function poll() {
+      while (my === gen) {
+        if (!(await travel('e12', {color: 'ask', label: 'liste ?', reverse: true, duration: 700, myGen: my}))) return;
+        const n = queued; queued = 0; setPill('transports', '');
+        if (!(await travel('e12', {color: n ? 'live' : 'ask', label: n ? `liste (+${n})` : 'liste', duration: 700, myGen: my}))) return;
+        if (n) SCREENS.forEach(flash);
+        if (!(await wait(2600, my))) return;
+      }
+    })();
+    if (transport === 'longpolling') ask(my);
+    if (transport === 'sse') (async function heartbeat() {
+      while (my === gen) {
+        if (!(await wait(7000, my))) return;
+        await travel('e12', {color: 'ask', label: 'battement', duration: 800, myGen: my});
+      }
+    })();
+    if (transport === 'websocket' || transport === 'socketio') (async function upstream() {
+      while (my === gen) {
+        if (!(await wait(5200, my))) return;
+        await travel('e12', {color: 'ask', label: transport === 'socketio' ? 'accusé' : 'ping', reverse: true, duration: 800, myGen: my});
+      }
+    })();
+  }
+
+  async function ask(my) {
+    const cursor = '#' + eventNo;
+    if (!(await travel('e12', {color: 'ask', label: `après ${cursor} ?`, reverse: true, duration: 700, myGen: my}))) return;
+    if (pending.length) return answer(pending.splice(0), my);
+    waiting = true;
+    setPill('transports', 'en attente');
+  }
+  async function answer(numbers, my) {
+    waiting = false;
+    setPill('transports', '');
+    if (!(await travel('e12', {label: numbers.map(n => '#' + n).join(' '), duration: 700, myGen: my}))) return;
+    SCREENS.forEach(flash);
+    ask(my);
+  }
+
+  async function arrive(n, my) {
+    if (my !== gen) return;
+    if (transport === 'polling') { queued++; setPill('transports', `${queued} en attente`); return; }
+    if (transport === 'longpolling') {
+      if (waiting) answer([n], my); else pending.push(n);
+      return;
+    }
+    if (await travel('e12', {label: transport === 'socketio' ? `#${n} · salles` : '#' + n, duration: 700, myGen: my})) SCREENS.forEach(flash);
+  }
+
+  function resetTransportState() {
+    queued = 0; waiting = false; pending = [];
+    setPill('transports', '');
+  }
+
+  // ---------- Scénarios ----------
+  const TRAJET = [
+    {t: "1 · L'action", h: "Le serveur envoie la commande de la table 9. Le téléphone fait une <strong>requête HTTP classique</strong>. Toutes les actions de tous les rôles prennent ce même chemin.",
+      run: async my => { pin(['serveur', 'proxy'], ['e1']); flash('serveur'); return travel('e1', {label: 'table 9', myGen: my}); }},
+    {t: '2 · Le proxy', h: "nginx est la <strong>seule porte d'entrée</strong>. Il transmet l'appel au serveur NestJS ; les pages et l'API partagent la même adresse.",
+      run: async my => { pin(['proxy', 'acces'], ['e4']); return travel('e4', {label: 'table 9', myGen: my}); }},
+    {t: "3 · Le contrôle d'accès", h: "Le cookie de session dit <strong>qui</strong> fait la demande, et le rôle dit <strong>s'il en a le droit</strong>. Un serveur peut créer une commande : la demande passe.",
+      run: async my => { pin(['acces', 'metier'], ['e5']); flash('acces'); await wait(400, my); return travel('e5', {label: 'serveur ✓', myGen: my}); }},
+    {t: '4 · Les règles métier', h: "Le serveur vérifie que l'étape est permise et gère les <strong>conflits</strong> : si deux postes agissent en même temps sur la même commande, seul le premier passe, l'autre est refusé et son écran se recale.",
+      run: async my => { pin(['metier'], []); flash('metier'); return wait(900, my); }},
+    {t: "5 · L'enregistrement", h: "La commande est <strong>écrite en base</strong>, avant que quiconque soit prévenu.",
+      run: async my => { pin(['metier', 'donnees'], ['e6']); const ok = await travel('e6', {color: 'db', label: 'table 9', myGen: my}); flash('donnees'); return ok; }},
+    {t: '6 · La publication', h: "Le changement devient l'<strong>événement n° 42</strong>. Il est <strong>écrit dans le journal</strong> (la mémoire) et <strong>diffusé sur le bus</strong> (le haut-parleur), en même temps.",
+      run: async my => {
+        pin(['metier', 'publication', 'journal', 'bus'], ['e7', 'e8', 'e9']);
+        if (!(await travel('e7', {label: '#42', myGen: my}))) return false;
+        flash('publication');
+        const ok = await all([travel('e8', {color: 'db', label: '#42', myGen: my}), travel('e9', {label: '#42', myGen: my})]);
+        flash('journal'); flash('bus');
+        return ok;
+      }},
+    {t: '7 · Les transports', h: "Les transports, abonnés au bus, reçoivent l'événement <strong>à l'instant</strong>. Ils n'ont aucune règle métier : ils ne font qu'acheminer.",
+      run: async my => { pin(['bus', 'transports'], ['e10']); const ok = await travel('e10', {label: '#42', myGen: my}); flash('transports'); return ok; }},
+    {t: '8 · La mise à jour', h: "La cuisine voit le ticket apparaître, le responsable voit son tableau changer, <strong>sans recharger</strong>. Chaque événement est vérifié contre le contrat partagé, et une commande déjà connue n'est jamais dupliquée.",
+      run: async my => { pin(['transports', ...SCREENS], ['e12']); const ok = await travel('e12', {label: '#42', duration: 1100, myGen: my}); SCREENS.forEach(flash); return ok; }},
+  ];
+
+  const COUPURE = [
+    {t: "1 · L'écran décroche", h: "Le Wi-Fi de la cuisine coupe. L'écran retient le <strong>numéro du dernier événement reçu : 42</strong>. Le direct ne peut plus lui parvenir.",
+      run: async my => {
+        EDGES.e12.g.classList.add('cut');
+        NODES.cuisine.g.classList.add('offline');
+        setPill('cuisine', 'dernier #42');
+        pin(['cuisine', 'transports'], ['e12']);
+        return wait(600, my);
+      }},
+    {t: '2 · La vie continue', h: "Pendant la coupure, le serveur crée deux commandes : les événements <strong>43 et 44</strong> sont écrits dans le journal. Diffusés sur le bus, ils ne peuvent pas atteindre l'écran coupé.",
+      run: async my => {
+        pin(['publication', 'journal', 'bus', 'transports'], ['e8', 'e9', 'e10']);
+        for (const n of [43, 44]) {
+          const ok = await all([
+            travel('e8', {color: 'db', label: '#' + n, myGen: my}),
+            travel('e9', {label: '#' + n, myGen: my}).then(ok => ok && travel('e10', {label: '#' + n, duration: 500, myGen: my})),
+          ]);
+          if (!ok) return false;
+          flash('journal');
+        }
+        return true;
+      }},
+    {t: '3 · Le retour', h: "Le réseau revient. L'écran se reconnecte en redonnant son dernier numéro : <strong>« après 42 »</strong>. Avec SSE, c'est le navigateur qui le fait tout seul.",
+      run: async my => {
+        EDGES.e12.g.classList.remove('cut');
+        NODES.cuisine.g.classList.remove('offline');
+        pin(['cuisine', 'transports'], ['e12']);
+        return travel('e12', {color: 'ask', label: 'après #42', reverse: true, duration: 1000, myGen: my});
+      }},
+    {t: '4 · Le rattrapage', h: "Le transport relit dans le journal <strong>tout ce qui suit 42</strong>, dans l'ordre, puis l'envoie. L'écran applique 43 et 44 sans doublon, et repasse en direct. <strong>Rien n'a été perdu.</strong>",
+      run: async my => {
+        pin(['journal', 'transports', 'cuisine'], ['e11', 'e12']);
+        if (!(await travel('e11', {color: 'warn', label: '#43 #44', duration: 1400, myGen: my}))) return false;
+        const ok = await travel('e12', {color: 'warn', label: '#43 #44', duration: 1000, myGen: my});
+        setPill('cuisine', 'à jour #44');
+        flash('cuisine');
+        return ok;
+      }},
+  ];
+
+  let mode = 'libre';
+  let stepIndex = 0;
+  let autoplay = false;
+  const scenario = () => (mode === 'trajet' ? TRAJET : COUPURE);
+
+  function resetScene() {
+    gen++;
+    gDots.innerHTML = '';
+    EDGES.e12.g.classList.remove('cut');
+    NODES.cuisine.g.classList.remove('offline');
+    SCREENS.forEach(id => setPill(id, ''));
+    resetTransportState();
+    pinned = null;
+    clearHighlight();
+  }
+
+  function setMode(next) {
+    mode = next;
+    autoplay = false;
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
+    $('stepper').hidden = mode === 'libre';
+    $('pause').hidden = mode !== 'libre';
+    resetScene();
+    if (mode === 'libre') {
+      narrate('EXPLORER', 'Le système tourne en direct',
+        `Toutes les 3 secondes, un changement est publié : <strong>écrit au journal</strong> (vert) et <strong>diffusé en direct</strong> (bleu). Changez de transport pour voir comment chacun l'achemine jusqu'aux écrans. Mode actuel : <strong>${TRANSPORTS[transport].name}</strong>.`);
+      ambient();
+    } else {
+      buildDots();
+      goTo(0);
+    }
+  }
+
+  function buildDots() {
+    const box = $('stepDots');
+    box.innerHTML = '';
+    scenario().forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = i + 1;
+      b.setAttribute('aria-label', s.t);
+      b.addEventListener('click', () => { autoplay = false; syncAuto(); goTo(i); });
+      box.appendChild(b);
+    });
+  }
+
+  async function goTo(i) {
+    const steps = scenario();
+    stepIndex = i;
+    // Repartir d'un état propre, puis rejouer silencieusement l'état des étapes précédentes.
+    const keepAuto = autoplay;
+    resetScene();
+    autoplay = keepAuto;
+    if (mode === 'coupure' && i >= 1 && i <= 2) {
+      EDGES.e12.g.classList.add('cut');
+      NODES.cuisine.g.classList.add('offline');
+      setPill('cuisine', 'dernier #42');
+    }
+    if (mode === 'coupure' && i === 3) setPill('cuisine', 'dernier #42');
+    const s = steps[i];
+    narrate(mode === 'trajet' ? "TRAJET D'UNE COMMANDE" : 'COUPURE RÉSEAU', s.t, s.h);
+    $('stepDots').querySelectorAll('button').forEach((b, k) => (k === i ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+    $('prev').disabled = i === 0;
+    $('next').textContent = i === steps.length - 1 ? 'Recommencer ↺' : 'Suivant →';
+    const my = gen;
+    const ok = await s.run(my);
+    if (ok && autoplay && my === gen) {
+      if (await wait(1600, my)) {
+        if (i < steps.length - 1) goTo(i + 1);
+        else { autoplay = false; syncAuto(); }
+      }
+    }
+  }
+
+  function syncAuto() { $('auto').textContent = autoplay ? 'Arrêter' : 'Lecture auto'; }
+
+  // ---------- Commandes ----------
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  $('prev').addEventListener('click', () => { autoplay = false; syncAuto(); goTo(Math.max(0, stepIndex - 1)); });
+  $('next').addEventListener('click', () => { const last = scenario().length - 1; goTo(stepIndex === last ? 0 : stepIndex + 1); });
+  $('auto').addEventListener('click', () => { autoplay = !autoplay; syncAuto(); if (autoplay) goTo(stepIndex === scenario().length - 1 ? 0 : stepIndex); });
+  $('pause').addEventListener('click', e => {
+    paused = !paused;
+    e.currentTarget.setAttribute('aria-pressed', String(paused));
+    e.currentTarget.textContent = paused ? 'Reprendre' : 'Mettre en pause';
+  });
+
+  const tBox = $('transports');
+  for (const [id, t] of Object.entries(TRANSPORTS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = t.name;
+    b.dataset.transport = id;
+    b.setAttribute('aria-pressed', String(id === transport));
+    b.addEventListener('click', () => {
+      transport = id;
+      tBox.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.transport === id)));
+      NODES.transports.subEls[1].textContent = 'mode : ' + t.name;
+      showInfo('node', 'transports');
+      if (mode === 'libre') setMode('libre');
+    });
+    tBox.appendChild(b);
+  }
+
+  // Au chargement : système en marche (sauf si l'utilisateur limite les animations).
+  if (reduceMotion) { paused = true; $('pause').textContent = 'Reprendre'; $('pause').setAttribute('aria-pressed', 'true'); }
+  setMode('libre');
+})();
+</script>
+</body>
+</html>

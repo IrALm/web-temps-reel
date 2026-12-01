@@ -59,6 +59,8 @@ Autres captures : [accueil](docs/screenshots/landing.jpg) · [heures de pointe](
 
 Une idée guide tout le projet : **un seul chemin pour modifier, plusieurs façons d'écouter**. Toute action passe par le même circuit côté serveur. Les écrans ne font qu'écouter le résultat, par le transport choisi.
 
+**[▶ Voir le schéma interactif](https://iralm.github.io/web-temps-reel/architecture/)** : flèches animées, explication de chaque bloc au survol, trajet d'une commande pas à pas, coupure réseau et rattrapage, comparaison des cinq transports.
+
 ```mermaid
 flowchart LR
     subgraph ecrans["🖥️ Écrans · Angular"]
