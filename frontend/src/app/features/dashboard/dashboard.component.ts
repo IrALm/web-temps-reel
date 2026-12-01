@@ -204,7 +204,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     const peak = s.peakHour;
     const rush = peak
-      ? `C'est entre ${peak.hour} h et ${peak.hour + 1} h que tout se joue : ${peak.orders} commandes, soit ${Math.round(peak.share * 100)} % de la période.`
+      ? `C'est entre ${peak.hour} h et ${peak.hour + 1} h que tout se joue : ${orders(peak.orders)}, soit ${Math.round(peak.share * 100)} % de la période.`
       : 'Aucun coup de feu pour l’instant.';
 
     const cat = [...s.categories].sort((a, b) => b.revenue - a.revenue)[0];
@@ -222,7 +222,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       : `La cuisine est à jour : rien en attente.${service}`;
 
     const w = this.waiters()[0];
-    const team = w ? `${w.name} mène la salle avec ${euros(w.revenue)} sur ${w.orders} commandes.` : '';
+    const team = w ? `${w.name} mène la salle avec ${euros(w.revenue)} sur ${orders(w.orders)}.` : '';
     return {hero, rhythm, rush, sales, kitchen, team};
   });
 
@@ -340,6 +340,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
       if (seq === this.loadSeq) this.loading.set(false);
     }
   }
+}
+
+/** « 1 commande », « 3 commandes ». */
+function orders(n: number): string {
+  return `${n} commande${n > 1 ? 's' : ''}`;
 }
 
 function pct(d: number, signed = false): string {

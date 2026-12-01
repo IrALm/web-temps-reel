@@ -119,6 +119,29 @@ describe('Contrôle d’accès', () => {
       await http().get('/api/tables').set('Cookie', as.cook.cookie).expect(200);
     });
 
+    it("l'annuaire de l'équipe donne noms et rôles, jamais les mots de passe", async () => {
+      const res = await http().get('/api/users').set('Cookie', as.cook.cookie).expect(200);
+
+      expect(res.body.map((u: {name: string}) => u.name)).toEqual([
+        'Alice Manager',
+        'Bob Waiter',
+        'Chloe Cook',
+        'Inès Waiter',
+      ]);
+      for (const user of res.body) {
+        expect(Object.keys(user).sort()).toEqual(['id', 'name', 'role']);
+      }
+    });
+
+    it('la carte est lisible par tous les rôles connectés', async () => {
+      const res = await http().get('/api/menu-items').set('Cookie', as.waiter.cookie).expect(200);
+
+      expect(res.body).toHaveLength(18);
+      expect(res.body[0]).toEqual(
+        expect.objectContaining({id: expect.any(String), name: expect.any(String), price: expect.any(Number)}),
+      );
+    });
+
     describe('transitions de commande', () => {
       const patch = (role: Role, id: string, expectedStatus: string, requestedStatus: string) =>
         http().patch(`/api/orders/${id}/status`).set('Cookie', as[role].cookie).send({expectedStatus, requestedStatus});

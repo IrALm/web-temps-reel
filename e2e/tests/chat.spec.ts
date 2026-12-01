@@ -1,4 +1,24 @@
+import type {Page} from '@playwright/test';
 import {expect, test} from './support';
+
+// Les deux tests écrivent dans le canal Général : en parallèle, les messages de
+// l'un fausseraient le compteur de non-lus relevé par l'autre.
+test.describe.configure({mode: 'serial'});
+
+/**
+ * Envoie un message dans la conversation ouverte. Juste après l'ouverture de la
+ * page, le socket peut encore se connecter : l'application répond alors « Chat
+ * déconnecté, réessayez » et garde le brouillon. On réessaie comme le ferait
+ * l'utilisateur, tant que le brouillon n'est pas parti (jamais d'envoi double).
+ */
+async function send(page: Page, content: string): Promise<void> {
+  const input = page.getByRole('textbox', {name: 'Message'});
+  await input.fill(content);
+  await expect(async () => {
+    if (await input.inputValue()) await page.getByRole('button', {name: 'Envoyer'}).click();
+    await expect(input).toHaveValue('', {timeout: 1000});
+  }).toPass({timeout: 15_000});
+}
 
 test('un message du serveur arrive en direct chez la cuisine', async ({as}) => {
   const content = `Allergie aux noix, table 12 (${Date.now()})`;
@@ -16,8 +36,7 @@ test('un message du serveur arrive en direct chez la cuisine', async ({as}) => {
     .first()
     .click();
 
-  await waiter.getByRole('textbox', {name: 'Message'}).fill(content);
-  await waiter.getByRole('button', {name: 'Envoyer'}).click();
+  await send(waiter, content);
 
   await expect(waiter.getByRole('log', {name: 'Messages'})).toContainText(content);
   await expect(cook.getByRole('log', {name: 'Messages'})).toContainText(content);
@@ -42,8 +61,7 @@ test("un message reçu ailleurs que dans la conversation ouverte s'affiche en no
     .getByRole('button', {name: /Général/})
     .first()
     .click();
-  await waiter.getByRole('textbox', {name: 'Message'}).fill(`Rupture de frites (${Date.now()})`);
-  await waiter.getByRole('button', {name: 'Envoyer'}).click();
+  await send(waiter, `Rupture de frites (${Date.now()})`);
 
   await expect.poll(shown).toBeGreaterThan(before);
 });

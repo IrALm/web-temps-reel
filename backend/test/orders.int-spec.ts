@@ -216,4 +216,15 @@ describe('Commandes', () => {
       await http().get('/api/orders/history').set('Cookie', as.manager.cookie).query({from: 'hier'}).expect(400);
     });
   });
+
+  describe('GET /api/orders/updates (long polling)', () => {
+    it('un curseur illisible repart du début du journal au lieu de planter', async () => {
+      await createOrder(app, as.waiter, 18);
+
+      const res = await http().get('/api/orders/updates?after=abc').set('Cookie', as.cook.cookie).expect(200);
+
+      expect(res.body.length).toBeGreaterThan(0);
+      expect(res.body[0].eventId).toBe(Math.min(...res.body.map((e: {eventId: number}) => e.eventId)));
+    });
+  });
 });

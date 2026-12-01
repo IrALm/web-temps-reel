@@ -9,6 +9,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/IrALm/web-temps-reel/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/IrALm/web-temps-reel/actions/workflows/ci.yml/badge.svg" /></a>
+  <img alt="Playwright" src="https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white" />
+  <img alt="Vitest" src="https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white" />
+</p>
+
+<p align="center">
   <img alt="Angular" src="https://img.shields.io/badge/Angular_21-DD0031?logo=angular&logoColor=white" />
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" />
   <img alt="Three.js" src="https://img.shields.io/badge/Three.js-000000?logo=threedotjs&logoColor=white" />
@@ -80,15 +86,87 @@ frontend/   Angular : écrans par rôle, salle 3D (Three.js), tableau de bord
 backend/    NestJS : REST, SSE, WebSocket, Socket.IO, Prisma
 shared/     Schémas Zod communs (contrat front / back)
 proxy/      nginx, seul point d'entrée (port 80)
+e2e/        Tests end-to-end (Playwright) sur la stack Docker complète
+.github/    Intégration continue (GitHub Actions)
 video/      Vidéo de démo (Remotion)
 docs/       Dossier de présentation, dossier technique, captures
 ```
+
+## Tests et intégration continue
+
+Quatre niveaux de tests, du plus rapide au plus réaliste. Tous tournent dans la CI à chaque push sur `main` et à chaque pull request.
+
+| Niveau | Outil | Ce qui est vérifié | Tests | Couverture |
+|---|---|---|---|---|
+| Unitaire backend | Vitest | Règles métier : transitions de commande, droits par rôle, conflits | 24 | indicative |
+| Intégration backend | Vitest, Supertest, vrai PostgreSQL | L'API complète : sessions et cookies, droits par rôle, commandes, tables, logo, et les 5 transports temps réel (REST, SSE, long polling, WebSocket, Socket.IO) | 137 | **96,8 %** des lignes · 82,6 % des branches |
+| Unitaire frontend | Vitest (Angular) | Services temps réel, authentification, écrans (commandes, cuisine, salle, chat, tableau de bord, réglages), graphiques | 297 | **91,9 %** des lignes · 81,9 % des branches |
+| End-to-end | Playwright | Parcours réels sur la stack Docker de production : du serveur à la cuisine en direct, salle 3D, chat, hors ligne, les 5 modes temps réel, téléphone (Pixel 7), réglages, accessibilité (axe) | 38 | |
+
+La couverture est mesurée à chaque exécution et la CI échoue si elle passe sous les seuils (backend : 95 % des lignes, 80 % des branches ; frontend : 88 % des lignes, 78 % des branches). La scène Three.js est exclue de la mesure du frontend : le WebGL ne tourne pas dans les tests unitaires, elle est vérifiée par les tests end-to-end.
+
+### La CI
+
+Le workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) enchaîne 5 jobs. Chacun ne démarre que si ceux dont il dépend sont verts ; les trois du milieu tournent en parallèle.
+
+```mermaid
+flowchart LR
+    trigger(["Push sur main<br/>ou pull request"])
+
+    quality["<b>1 · Lint et types</b><br/>Formatage Prettier<br/>Lint oxlint<br/>TypeScript back et front"]
+
+    subgraph parallel["En parallèle"]
+        direction TB
+        unit["<b>2 · Tests unitaires</b><br/>Back : règles métier<br/>Front : services, écrans<br/>Couverture et seuils"]
+        integration["<b>3 · Tests d'intégration</b><br/>API NestJS complète<br/>sur PostgreSQL 16<br/>REST, SSE<br/>WebSocket, Socket.IO<br/>Couverture et seuils"]
+        build["<b>4 · Build de production</b><br/>NestJS et Angular<br/>Templates et budgets"]
+    end
+
+    e2e["<b>5 · End-to-end</b><br/>Images Docker de prod<br/>derrière le proxy nginx<br/>Playwright sur bureau<br/>et mobile, temps réel<br/>et accessibilité"]
+
+    coverage[("Rapports<br/>de couverture")]
+    report[("Traces, captures,<br/>vidéos, logs")]
+
+    trigger --> quality --> parallel --> e2e
+    unit -.-> coverage
+    integration -.-> coverage
+    e2e -. "si échec" .-> report
+
+    classDef start fill:#1f2937,stroke:#1f2937,color:#ffffff
+    classDef gate fill:#e0e7ff,stroke:#4f46e5,color:#1e1b4b
+    classDef tests fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef buildStep fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef final fill:#fce7f3,stroke:#db2777,color:#831843
+    classDef artifact fill:#f3f4f6,stroke:#9ca3af,color:#374151,stroke-dasharray:4 3
+
+    class trigger start
+    class quality gate
+    class unit,integration tests
+    class build buildStep
+    class e2e final
+    class coverage,report artifact
+    style parallel fill:transparent,stroke:#9ca3af,stroke-dasharray:6 4
+```
+
+Les exécutions obsolètes sont annulées à chaque nouveau push. Les changements limités à `docs/`, `video/` ou aux fichiers Markdown ne déclenchent pas la CI.
+
+### Lancer les tests en local
+
+| Commande | Effet |
+|---|---|
+| `npm run test:ci -w backend` | Tests unitaires backend, avec couverture |
+| `npm run db:test:up -w backend` puis `npm run test:int:ci -w backend` | Tests d'intégration sur un PostgreSQL jetable (port `5434`, données en mémoire) |
+| `npm run test:ci -w frontend` | Tests unitaires frontend, avec couverture et seuils |
+| `cd e2e && npm ci && npx playwright install chromium` | Installation des tests end-to-end (une fois) |
+| `cd e2e && npm run stack:up && npm test` | Stack Docker isolée (port `8089`) puis tests end-to-end |
+| `npm run format:check` | Vérification du formatage (`npm run format` pour corriger) |
+
+Les stacks de test ne touchent jamais la base de développement : `npm run db:test:down -w backend` et `cd e2e && npm run stack:down` les suppriment. La connexion est limitée à 5 tentatives par minute : attendre une minute entre deux lancements de la suite end-to-end.
 
 ## Développement
 
 | Commande | Effet |
 |---|---|
-| `npm test --workspace=backend` | Tests des règles métier (droits, transitions, conflits) |
 | `npm run build --workspace=frontend` | Build du frontend |
 | `docker compose up -d --build` | Ouvre aussi en local `:4200` (front), `:3000/api` (back), `:5433` (Postgres) |
 

@@ -31,5 +31,15 @@ export default defineConfig({
     fileParallelism: false,
     testTimeout: 20_000,
     hookTimeout: 60_000,
+    // Couverture de référence du backend (l'application complète est montée).
+    // Activée par `npm run test:int:ci` ; les seuils bloquent toute régression.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.spec.ts', 'src/main.ts'],
+      reporter: ['text-summary', 'text', 'html', 'lcov'],
+      reportsDirectory: 'coverage/integration',
+      thresholds: {lines: 95, statements: 95, functions: 95, branches: 80},
+    },
   },
 });

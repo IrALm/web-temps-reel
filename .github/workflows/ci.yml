@@ -116,7 +116,16 @@ jobs:
       - run: npm run build -w shared
       - run: npx prisma generate --schema=backend/prisma/schema.prisma
       # Migrations (migrate deploy), seed, puis les tests : voir backend/test/global-setup.ts.
-      - run: npm run test:int -w backend
+      # Couverture de référence du backend, avec seuils (vitest.integration.config.ts).
+      - run: npm run test:int:ci -w backend
+      - name: Rapport de couverture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-backend-integration
+          path: backend/coverage/integration
+          retention-days: 7
+          if-no-files-found: ignore
 
   build:
     name: Build de production

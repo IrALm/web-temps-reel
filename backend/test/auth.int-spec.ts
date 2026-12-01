@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import type {NestExpressApplication} from '@nestjs/platform-express';
 import request from 'supertest';
 import {ACCESS_COOKIE, REFRESH_COOKIE} from '../src/auth/session.service.js';
@@ -10,6 +11,9 @@ import {PASSWORD, cookieValue, createTestApp, sessionFor, setCookie} from './hel
  * POST /login (limite : 5 par minute) ; les autres sessions passent par
  * SessionService.
  */
+/** Les refresh tokens sont stockés hachés (SHA-256), comme dans SessionService. */
+const sha256 = (raw: string) => createHash('sha256').update(raw).digest('hex');
+
 describe('Authentification et sessions', () => {
   let app: NestExpressApplication;
   const http = () => request(app.getHttpServer());
@@ -153,6 +157,34 @@ describe('Authentification et sessions', () => {
     it('refuse un refresh token absent ou inconnu', async () => {
       await http().post('/api/auth/refresh').expect(401);
       await http().post('/api/auth/refresh').set('Cookie', `${REFRESH_COOKIE}=nimporte-quoi`).expect(401);
+    });
+
+    it('refuse un refresh token expiré (7 jours) et efface les cookies', async () => {
+      const session = await sessionFor(app, 'waiter');
+      await app.get(PrismaService).refreshToken.update({
+        where: {tokenHash: sha256(session.refreshToken)},
+        data: {expiresAt: new Date(Date.now() - 1000)},
+      });
+
+      const res = await http()
+        .post('/api/auth/refresh')
+        .set('Cookie', `${REFRESH_COOKIE}=${session.refreshToken}`)
+        .expect(401);
+
+      expect(setCookie(res, REFRESH_COOKIE)).toMatch(/Max-Age=0/);
+    });
+
+    it('refuse le refresh d’une session révoquée', async () => {
+      const session = await sessionFor(app, 'waiter');
+      const prisma = app.get(PrismaService);
+      const {sessionId} = await prisma.refreshToken.findUniqueOrThrow({
+        where: {tokenHash: sha256(session.refreshToken)},
+      });
+      // Révocation sans suppression des tokens (cas d'une révocation faite ailleurs).
+      await prisma.session.update({where: {id: sessionId}, data: {revokedAt: new Date()}});
+
+      await http().post('/api/auth/refresh').set('Cookie', `${REFRESH_COOKIE}=${session.refreshToken}`).expect(401);
+      await http().get('/api/auth/me').set('Cookie', session.cookie).expect(401);
     });
   });
 

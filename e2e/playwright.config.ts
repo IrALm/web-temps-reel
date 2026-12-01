@@ -25,5 +25,16 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
-  projects: [{name: 'chromium', use: {...devices['Desktop Chrome']}}],
+  projects: [
+    {name: 'chromium', use: {...devices['Desktop Chrome']}, testIgnore: [/mobile\.spec/, /settings\.spec/]},
+    // Le serveur prend les commandes sur son téléphone.
+    {name: 'mobile', use: {...devices['Pixel 7']}, testMatch: /mobile\.spec/},
+    // Renomme le restaurant (affiché sur d'autres écrans) : tourne seul, après tous les autres.
+    {
+      name: 'reglages',
+      use: {...devices['Desktop Chrome']},
+      testMatch: /settings\.spec/,
+      dependencies: ['chromium', 'mobile'],
+    },
+  ],
 });

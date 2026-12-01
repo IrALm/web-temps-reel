@@ -220,6 +220,35 @@ describe('Temps réel', () => {
       });
     });
 
+    it.each([
+      ['restaurant-general', {accepted: true}],
+      ['salon-secret', {accepted: false, errorCode: 'unknown_channel'}],
+      ['', {accepted: false, errorCode: 'invalid_payload'}],
+    ])('chat:channel:join « %s »', async (channelId, expected) => {
+      const socket = await connected('cook');
+      const ack = await socket.timeout(TIMEOUT).emitWithAck('chat:channel:join', {channelId});
+      expect(ack).toEqual(expected);
+    });
+
+    it('rejoint le canal d’une commande existante', async () => {
+      const order = await createOrder(app, as.waiter, 23);
+      const socket = await connected('cook');
+      const ack = await socket.timeout(TIMEOUT).emitWithAck('chat:channel:join', {channelId: `order-${order.id}`});
+      expect(ack).toEqual({accepted: true});
+    });
+
+    it('order:status:update mal formé → invalid_payload', async () => {
+      const socket = await connected('manager');
+      const ack = await socket.timeout(TIMEOUT).emitWithAck('order:status:update', {orderId: 'x'});
+      expect(ack).toEqual({accepted: false, errorCode: 'invalid_payload'});
+    });
+
+    it('chat:message:create mal formé → invalid_payload', async () => {
+      const socket = await connected('waiter');
+      const ack = await socket.timeout(TIMEOUT).emitWithAck('chat:message:create', {channelId: 'restaurant-general'});
+      expect(ack).toEqual({accepted: false, errorCode: 'invalid_payload'});
+    });
+
     it('refuse un message vers un canal inexistant', async () => {
       const waiter = await connected('waiter');
       const ack = await waiter.timeout(TIMEOUT).emitWithAck('chat:message:create', {
@@ -333,6 +362,21 @@ describe('Temps réel', () => {
       ws.send('pas du json');
 
       expect(await ack).toEqual({accepted: false, errorCode: 'invalid_json'});
+    });
+
+    it.each([
+      [{type: 'chat:message:create', clientMessageId: 'w2', channelId: 'restaurant-general'}, 'invalid_payload'],
+      [
+        {type: 'chat:message:create', clientMessageId: 'w3', channelId: 'salon-secret', content: 'coucou'},
+        'unknown_channel',
+      ],
+    ])('/ws/chat refuse %j → %s', async (command, errorCode) => {
+      const ws = await open('/ws/chat', as.waiter.cookie);
+      const ack = nextMessage(ws, (m: {errorCode?: string}) => !!m.errorCode, 'ack');
+
+      ws.send(JSON.stringify(command));
+
+      expect(await ack).toEqual({accepted: false, errorCode});
     });
   });
 

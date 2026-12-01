@@ -10,11 +10,14 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['src/**/*.spec.ts'],
+    // Indicative seulement : la couverture de référence du backend est celle
+    // des tests d'intégration (vitest.integration.config.ts), qui ont des seuils.
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.spec.ts', 'src/main.ts', 'src/**/*.module.ts'],
       reporter: ['text-summary', 'html', 'lcov'],
+      reportsDirectory: 'coverage/unit',
     },
   },
 });

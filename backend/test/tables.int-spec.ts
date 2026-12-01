@@ -95,6 +95,15 @@ describe('Tables (jumeau numérique de la salle)', () => {
       expect(res.body.message).toBe('Impossible de libérer la table 1 : 1 commande est encore en cours.');
     });
 
+    it('accorde le message au pluriel', async () => {
+      await post(`${T}/seat`, {guests: 2, expectedStatus: 'free'}).expect(200);
+      await createOrder(app, as.waiter, T);
+      await createOrder(app, as.waiter, T);
+
+      const res = await post(`${T}/release`).expect(409);
+      expect(res.body.message).toBe('Impossible de libérer la table 1 : 2 commandes sont encore en cours.');
+    });
+
     it('libère une fois les commandes servies ou annulées', async () => {
       await post(`${T}/seat`, {guests: 2, expectedStatus: 'free'}).expect(200);
       const order = await createOrder(app, as.waiter, T);

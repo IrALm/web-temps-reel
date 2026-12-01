@@ -89,6 +89,26 @@ describe('Réglages du restaurant et chat', () => {
       it('refuse une requête sans fichier (400)', async () => {
         await http().post('/api/restaurant/logo').set('Cookie', as.manager.cookie).expect(400);
       });
+
+      it('supprime l’ancien logo téléversé quand il est remplacé', async () => {
+        const original = (await http().get('/api/restaurant')).body.logoUrl;
+        const fileOf = (url: string) => join(process.env.UPLOADS_DIR!, url.replace('/uploads/', ''));
+        const apply = (logoUrl: string | null) =>
+          http().patch('/api/restaurant').set('Cookie', as.manager.cookie).send({logoUrl}).expect(200);
+
+        const first = (await upload(PNG, 'a.png').expect(201)).body.logoUrl;
+        await apply(first);
+        // Date.now() sert de nom de fichier : on garantit deux noms différents.
+        await new Promise((r) => setTimeout(r, 5));
+        const second = (await upload(PNG, 'b.png').expect(201)).body.logoUrl;
+        await apply(second);
+
+        expect(existsSync(fileOf(first))).toBe(false);
+        expect(existsSync(fileOf(second))).toBe(true);
+
+        await apply(original);
+        expect(existsSync(fileOf(second))).toBe(false);
+      });
     });
   });
 
