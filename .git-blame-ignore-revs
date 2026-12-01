@@ -1,0 +1,8 @@
+# Commits de pur formatage, ignorés par `git blame` pour qu'il montre les
+# vrais auteurs de chaque ligne. GitHub lit ce fichier automatiquement ; en
+# local, une fois : git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# Ajouter ici le hash complet du commit de formatage Prettier (réglage commun).
+
+# style: formatage Prettier, réglage commun
+0950fd0e15a26b287fec8712d0181b4c54c7a1a3
