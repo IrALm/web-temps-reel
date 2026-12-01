@@ -55,6 +55,99 @@ Toutes les vues se mettent à jour en direct. Le mode de transport temps réel s
 
 Autres captures : [accueil](docs/screenshots/landing.jpg) · [heures de pointe](docs/screenshots/dashboard-pointe.jpg) · [chat d'équipe](docs/screenshots/chat.jpg)
 
+## Architecture
+
+Une idée guide tout le projet : **un seul chemin pour modifier, plusieurs façons d'écouter**. Toute action passe par le même circuit côté serveur. Les écrans ne font qu'écouter le résultat, par le transport choisi.
+
+```mermaid
+flowchart LR
+    subgraph ecrans["🖥️ Écrans · Angular"]
+        direction TB
+        serveur["📱 <b>Serveur</b><br/>prend et sert<br/>les commandes"]
+        cuisine["🍳 <b>Cuisine</b><br/>prépare et annonce<br/>« prête au passe »"]
+        responsable["💻 <b>Responsable</b><br/>suit et corrige,<br/>salle 3D, chiffres"]
+    end
+
+    proxy["🚪 <b>Proxy nginx</b><br/>seule porte d'entrée<br/>aiguille pages, API<br/>et flux temps réel"]
+
+    subgraph serveurApp["⚙️ Serveur · NestJS"]
+        direction TB
+        acces["🔐 <b>1 · Contrôle d'accès</b><br/>session par cookie<br/>droits selon le rôle"]
+        metier["⚖️ <b>2 · Règles métier</b><br/>commandes, tables, chat<br/>étapes autorisées<br/>conflits entre postes"]
+        publication["📣 <b>3 · Publication</b><br/>chaque changement<br/>devient un événement"]
+        bus["⚡ <b>Bus en mémoire</b><br/>prévient à l'instant"]
+        transports["📡 <b>4 · Transports</b><br/>polling · long polling<br/>SSE · WebSocket<br/>Socket.IO"]
+    end
+
+    subgraph base["🐘 PostgreSQL"]
+        direction TB
+        donnees[("🗂️ <b>Données</b><br/>commandes, tables,<br/>carte, équipe")]
+        journal[("📜 <b>Journal d'événements</b><br/>numérotés dans l'ordre,<br/>jamais modifiés")]
+    end
+
+    ecrans -- "action" --> proxy --> acces --> metier
+    metier -- "enregistre" --> donnees
+    metier --> publication
+    publication -- "écrit" --> journal
+    publication -- "diffuse" --> bus
+    bus -- "en direct" --> transports
+    journal -. "rattrapage<br/>après coupure" .-> transports
+    transports == "mise à jour<br/>sans recharger" ==> ecrans
+
+    classDef screen fill:#ffffff,stroke:#005f8e,color:#171d26
+    classDef door fill:#1f2937,stroke:#1f2937,color:#ffffff
+    classDef step fill:#eceff2,stroke:#515962,color:#171d26
+    classDef key fill:#d9effd,stroke:#005f8e,color:#004572,stroke-width:2px
+    classDef store fill:#dcfce7,stroke:#036639,color:#14532d
+
+    class serveur,cuisine,responsable screen
+    class proxy door
+    class acces,metier,transports step
+    class publication,bus key
+    class donnees store
+    class journal key
+    style ecrans fill:transparent,stroke:#9ca3af,stroke-dasharray:6 4
+    style serveurApp fill:transparent,stroke:#9ca3af,stroke-dasharray:6 4
+    style base fill:transparent,stroke:#9ca3af,stroke-dasharray:6 4
+```
+
+### Le trajet d'une commande
+
+Exemple : le serveur envoie la commande de la table 9.
+
+1. **L'action.** Le téléphone envoie une requête HTTP classique. Toutes les actions de tous les rôles aboutissent au même circuit : créer une commande, la passer en préparation, la marquer servie, installer une table, écrire dans le chat. Une action envoyée par Socket.IO passe elle aussi par les mêmes contrôles et les mêmes règles.
+2. **Le proxy.** nginx est la seule porte d'entrée. Il sert les pages de l'application et transmet au serveur les appels d'API et les connexions temps réel, ce qui évite tout problème de domaine croisé.
+3. **Le contrôle d'accès.** Le serveur reconnaît la personne grâce à sa session (un cookie sécurisé) et vérifie que son rôle l'autorise : un serveur ne peut pas annuler une commande, une cuisine ne peut pas en créer.
+4. **Les règles métier.** Le serveur vérifie que l'étape est permise (une commande suit l'ordre à préparer, en préparation, prête, servie ; une commande annulée ne repart plus) et gère les conflits : si deux postes agissent sur la même commande au même moment, seul le premier passe, l'autre est refusé et son écran se recale.
+5. **L'enregistrement.** La commande est écrite dans la base.
+6. **La publication.** Le changement devient un événement, traité de deux façons à la fois :
+   - il est **écrit dans le journal** : une table où chaque événement reçoit un numéro qui ne fait qu'augmenter. C'est la mémoire du système ;
+   - il est **diffusé sur un bus en mémoire** : tous les transports sont prévenus à l'instant, sans aller interroger la base.
+7. **Les transports.** Ils acheminent l'événement vers les écrans connectés. Ils ne contiennent aucune règle métier : ils écoutent le bus pour le direct et lisent le journal pour le rattrapage.
+8. **La mise à jour.** La cuisine voit le ticket apparaître, le responsable voit son tableau changer, sans recharger la page. Chaque événement reçu est vérifié contre le contrat partagé (Zod) avant d'être appliqué, et une commande déjà connue est mise à jour, jamais dupliquée.
+
+### Ne rien perdre après une coupure
+
+En salle, le Wi-Fi coupe souvent. Chaque écran retient le **numéro du dernier événement** qu'il a reçu. À la reconnexion, il le redonne au serveur, qui lui renvoie depuis le journal tout ce qui s'est passé entre-temps, dans l'ordre. C'est ce qui justifie le journal : un message diffusé pendant qu'un écran est déconnecté serait sinon perdu.
+
+### Les cinq transports
+
+| Transport | Principe | Après une coupure |
+|---|---|---|
+| Polling | L'écran redemande toute la liste toutes les 4 secondes | La liste suivante est complète |
+| Long polling | Le serveur garde la question en attente jusqu'à ce qu'il se passe quelque chose (25 s au plus) | L'écran redonne son dernier numéro |
+| SSE | Un flux continu du serveur vers l'écran | Le navigateur se reconnecte seul et redonne le dernier numéro |
+| WebSocket | Un canal ouvert dans les deux sens | L'écran se reconnecte et redonne son dernier numéro |
+| Socket.IO | Un canal ouvert, avec des salles par rôle (cuisine, service) ; sert aussi au chat et à la salle 3D | L'écran recharge la liste complète |
+
+Le transport se choisit dans l'interface, sur chaque écran, et un panneau mesure le délai de chaque événement reçu.
+
+### Pourquoi cette organisation
+
+- **Les règles à un seul endroit.** Les cinq transports partagent le même circuit : ajouter ou changer un transport ne touche jamais aux règles métier.
+- **Le journal et le bus se complètent.** Le bus est instantané mais oublie tout ; le journal est durable mais il faudrait l'interroger en boucle. Ensemble, ils donnent le direct et le rattrapage.
+- **Un contrat commun au front et au back.** La forme des commandes et des événements est décrite une seule fois et vérifiée des deux côtés : un changement incompatible se voit dès la compilation.
+
 ## Lancer
 
 Prérequis : Docker avec Docker Compose, port `80` libre.
